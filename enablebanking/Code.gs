@@ -413,7 +413,12 @@ function api_(method, path, body) {
     opt.contentType = 'application/json';
     opt.payload = JSON.stringify(body);
   }
-  const res = UrlFetchApp.fetch(API + path, opt);
+  let res = UrlFetchApp.fetch(API + path, opt);
+  // A bank (ASPSP) átmeneti hibája („Error interacting with ASPSP”, 5xx): kis várakozás után még kétszer próbáljuk.
+  for (let i = 0; i < 2 && bankHiba_(res); i++) {
+    Utilities.sleep(4000 * (i + 1));
+    res = UrlFetchApp.fetch(API + path, opt);
+  }
   const code = res.getResponseCode();
   const text = res.getContentText();
   if (code >= 300) {
@@ -422,10 +427,23 @@ function api_(method, path, body) {
     if (code === 401 || code === 403) {
       detail += ' – ha a hozzáférés lejárt vagy visszavonták, kapcsold össze újra a webalkalmazásban.';
     }
+    if (bankHiba_(res)) {
+      throw new Error('A K&H banki rendszere most nem válaszol (Enable Banking ' + code + ': ' + detail +
+        '). Ez a bank oldali átmeneti hiba – néhány perc / óra múlva próbáld újra. Ha egy napnál tovább tart, kapcsold össze újra a K&H-val a webalkalmazásban.');
+    }
     if (code === 429) detail += ' – túl sok lekérés (a bank naponta 4-et enged a háttérben), később újra próbálja.';
     throw new Error('Enable Banking ' + code + ': ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)));
   }
   return text ? JSON.parse(text) : {};
+}
+
+/** A bank (ASPSP) oldali, általában átmeneti hiba. */
+function bankHiba_(res) {
+  const code = res.getResponseCode();
+  if (code >= 500) return true;
+  if (code !== 400 && code !== 408 && code !== 502 && code !== 503) return false;
+  const t = res.getContentText();
+  return /ASPSP/i.test(t) || /timeout|temporar|unavailable/i.test(t);
 }
 
 function jwt_() {
