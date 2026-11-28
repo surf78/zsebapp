@@ -62,8 +62,12 @@ window.zseb = {
         // Ha ennyi ideig nem érkezik új felismert szöveg, az addigi szöveget mentjük ("vége" nélkül is).
         silenceMs: 5000,
 
+        // Ha a felvétel elején semmi nem hangzik el, ennyi után állunk le (az iPhone-nak indulás után
+        // gyakran 2–4 mp kell, mire az első szót visszaadja – 5 mp túl kevés volt).
+        startSilenceMs: 12000,
+
         // Az app verziója (a Hangfelismerés naplóban látszik, így ellenőrizhető, hogy frissült-e).
-        version: '2026-10-25a',
+        version: '2026-11-28a',
 
         // Diagnosztikai napló (Beállítások → Hangfelismerés napló), hogy iPhone-on is lássuk, mi történik.
         log: function (msg) {
@@ -170,10 +174,12 @@ window.zseb = {
                 if (s._session !== sess) { clearInterval(sess.silenceTimer); return; }
                 if (sess.committed || sess.userStop) return;
                 if (!sess.lastNorm) {
-                    // Semmi nem hangzott el: a koppintás (illetve a mikrofon tényleges indulása) után 5 mp-cel leállunk, mentés nélkül.
-                    if (Date.now() - (sess.firstStart || sess.started) < s.silenceMs) return;
+                    // Semmi nem hangzott el: a mikrofon tényleges indulása után startSilenceMs-sel leállunk, mentés nélkül.
+                    // Ha az iPhone már beszédet érzékelt (onspeechstart), még a szövegre várunk (legfeljebb +8 mp).
+                    const wait = s.startSilenceMs + (sess.heardSpeech ? 8000 : 0);
+                    if (Date.now() - (sess.firstStart || sess.started) < wait) return;
                     clearInterval(sess.silenceTimer);
-                    s.log((s.silenceMs / 1000) + ' mp alatt semmi – leállítás mentés nélkül');
+                    s.log((wait / 1000) + ' mp alatt semmi – leállítás mentés nélkül');
                     s.cancel();
                     dotnet.invokeMethodAsync('OnSpeechError', 'no-speech');
                     dotnet.invokeMethodAsync('OnSpeechEnd', '', false);
@@ -218,7 +224,7 @@ window.zseb = {
                 rec.onstart = function () { if (!sess.firstStart) sess.firstStart = Date.now(); sess.gotStart = true; s.log('onstart'); };
                 rec.onaudiostart = function () { s.log('onaudiostart'); if (!sess.gotResult) status('audio'); };
                 rec.onsoundstart = function () { s.log('onsoundstart'); if (!sess.gotResult) status('sound'); };
-                rec.onspeechstart = function () { s.log('onspeechstart'); if (!sess.gotResult) status('speech'); };
+                rec.onspeechstart = function () { sess.heardSpeech = true; s.log('onspeechstart'); if (!sess.gotResult) status('speech'); };
                 rec.onresult = function (e) {
                     if (sess.committed) return;
                     // A teljes eredménylistából építjük újra (iOS-en így nincs duplázás), elé az eddigi szöveg.
@@ -269,7 +275,7 @@ window.zseb = {
                 sess.userStop = true;
                 try { sess.rec && sess.rec.abort(); } catch (e) { }
             }, 65000);
-            sess.noResultTimer = setTimeout(function () { if (!sess.gotResult && s._session === sess) status('no-result'); }, 7000);
+            sess.noResultTimer = setTimeout(function () { if (!sess.gotResult && s._session === sess) status('no-result'); }, 10000);
 
             // Azonnali visszajelzés a felületen (nem várunk az iPhone onstart eseményére).
             dotnet.invokeMethodAsync('OnSpeechStart');
