@@ -78,8 +78,15 @@ window.zseb = {
         _rec: null,
         _recBusy: false,
 
+        // iOS főképernyős appban az első felvétel után a felismerő nem kap hangot (onstart és onaudiostart
+        // egyszerre jön, utána semmi). Kísérlet: a második felvételtől a koppintáskor röviden megnyitjuk a
+        // mikrofont (getUserMedia), azonnal elengedjük, és utána indítjuk a felismerést – ez újraéleszti
+        // az iPhone hangkezelését. Az első használatnál az iPhone engedélyt kérhet a mikrofonhoz.
+        warmup: true,
+        _usedOnce: false,
+
         // Az app verziója (a Hangfelismerés naplóban látszik, így ellenőrizhető, hogy frissült-e).
-        version: '2026-11-28d',
+        version: '2026-11-28e',
 
         // Diagnosztikai napló (Beállítások → Hangfelismerés napló), hogy iPhone-on is lássuk, mi történik.
         log: function (msg) {
@@ -245,7 +252,7 @@ window.zseb = {
                 rec.maxAlternatives = 1;
                 sess.rec = rec;
 
-                rec.onstart = function () { if (!sess.firstStart) sess.firstStart = Date.now(); sess.gotStart = true; s.log('onstart'); };
+                rec.onstart = function () { if (!sess.firstStart) sess.firstStart = Date.now(); sess.gotStart = true; s._usedOnce = true; s.log('onstart'); };
                 rec.onaudiostart = function () { s.log('onaudiostart'); if (!sess.gotResult) status('audio'); };
                 rec.onsoundstart = function () { s.log('onsoundstart'); if (!sess.gotResult) status('sound'); };
                 rec.onspeechstart = function () { sess.heardSpeech = true; s.log('onspeechstart'); if (!sess.gotResult) status('speech'); };
@@ -346,6 +353,36 @@ window.zseb = {
                     dotnet.invokeMethodAsync('OnSpeechEnd', '', false);
                 }
             };
+            const md = navigator.mediaDevices;
+            if (s.warmup && s._usedOnce && md && md.getUserMedia) {
+                // Koppintásból, szinkron hívjuk (a Safari csak így engedi). Közben a „nem indult el” figyelőt felfüggesztjük.
+                clearTimeout(sess.noStartTimer);
+                s.log('mikrofon ébresztése (getUserMedia)');
+                let done = false;
+                const go = function (why) {
+                    if (done) return;
+                    done = true;
+                    s.log(why);
+                    sess.noStartTimer = setTimeout(function () {
+                        if (s._session === sess && !sess.gotStart) {
+                            s.log('4 mp alatt sem indult el a felismerés');
+                            s.cancel();
+                            dotnet.invokeMethodAsync('OnSpeechError', 'no-start');
+                            dotnet.invokeMethodAsync('OnSpeechEnd', sess.text, false);
+                        }
+                    }, 4000);
+                    if (!s._recBusy) s._rec = null;   // friss felismerő az ébresztett hangkezeléshez
+                    setTimeout(function () { begin(0); }, 250);
+                };
+                try {
+                    md.getUserMedia({ audio: true }).then(function (stream) {
+                        stream.getTracks().forEach(function (t) { t.stop(); });
+                        go('getUserMedia rendben, mikrofon elengedve');
+                    }).catch(function (e) { go('getUserMedia hiba: ' + (e && (e.name || e.message) || e)); });
+                } catch (e) { go('getUserMedia kivétel: ' + e); }
+                setTimeout(function () { go('getUserMedia nem válaszolt 8 mp alatt'); }, 8000);
+                return;
+            }
             try {
                 begin(0);
             } catch (err) {
