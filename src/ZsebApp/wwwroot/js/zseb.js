@@ -57,7 +57,9 @@ window.zseb = {
     // az OnSpeechEnd(text, true) jelzi, hogy a szöveget menteni kell (a záró szó nélkül).
     speech: {
         _session: null,
-        _log: [],
+        _log: (function () {
+            try { return JSON.parse(sessionStorage.getItem('zseb.speechlog') || '[]'); } catch (e) { return []; }
+        })(),
 
         // Ha ennyi ideig nem érkezik új felismert szöveg, az addigi szöveget mentjük ("vége" nélkül is).
         silenceMs: 5000,
@@ -82,11 +84,31 @@ window.zseb = {
         // egyszerre jön, utána semmi). Kísérlet: a második felvételtől a koppintáskor röviden megnyitjuk a
         // mikrofont (getUserMedia), azonnal elengedjük, és utána indítjuk a felismerést – ez újraéleszti
         // az iPhone hangkezelését. Az első használatnál az iPhone engedélyt kérhet a mikrofonhoz.
-        warmup: true,
+        warmup: false,   // nem segített (2026-11-28f)
+
+        // A végső kerülőút: iOS-en egy oldalon csak az első felvétel kap hangot. Ezért minden felvétel
+        // után (mentés után) az app csendben újratölti magát, így a következő koppintás is „első”.
+        reloadAfter: true,
+
+        scheduleReload: function () {
+            const s = window.zseb.speech;
+            if (!s.reloadAfter || !s._usedOnce || s._reloadTimer) return;
+            s._reloadTimer = setTimeout(function () {
+                s._reloadTimer = 0;
+                if (s._session) return;   // közben új felvétel indult
+                const a = document.activeElement;
+                if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.value) {
+                    s.log('újratöltés elhalasztva (szerkesztés közben)');
+                    return;
+                }
+                s.log('oldal újratöltése, hogy a következő felvétel is halljon');
+                location.reload();
+            }, 1800);
+        },
         _usedOnce: false,
 
         // Az app verziója (a Hangfelismerés naplóban látszik, így ellenőrizhető, hogy frissült-e).
-        version: '2026-11-28f',
+        version: '2026-11-28g',
 
         // Diagnosztikai napló (Beállítások → Hangfelismerés napló), hogy iPhone-on is lássuk, mi történik.
         log: function (msg) {
@@ -95,6 +117,7 @@ window.zseb = {
             const t = d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
             l.push(t + '  ' + msg);
             if (l.length > 80) l.shift();
+            try { sessionStorage.setItem('zseb.speechlog', JSON.stringify(l)); } catch (e) { }
         },
 
         getLog: function () {
@@ -245,6 +268,7 @@ window.zseb = {
                 // Semmilyen szöveg nem jött, és nem a felhasználó állította le: jelezzük, mi lehet a gond.
                 if (!sess.gotResult && !sess.userStop) dotnet.invokeMethodAsync('OnSpeechError', 'no-result');
                 dotnet.invokeMethodAsync('OnSpeechEnd', sess.text, sess.committed);
+                s.scheduleReload();
             };
 
             const startOne = function () {
@@ -457,6 +481,7 @@ window.zseb = {
             const sess = s._session;
             if (!sess) return;
             s._session = null;
+            setTimeout(function () { s.scheduleReload(); }, 0);
             clearTimeout(sess.watchdog);
             clearTimeout(sess.noResultTimer);
             clearTimeout(sess.noStartTimer);
