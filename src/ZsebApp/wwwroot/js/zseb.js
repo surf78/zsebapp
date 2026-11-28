@@ -72,8 +72,14 @@ window.zseb = {
         // felismerés: az iPhone a beszéd szünetekor zárja le, és mi akkor mentünk.
         autoRestart: false,
 
+        // Egyetlen, újrahasznált felismerő. iOS 18/Safari 27 főképernyős appban minden új
+        // webkitSpeechRecognition példány az első után „süket” lett; az ugyanazon példányon
+        // újra hívott start() a bevett kerülőút. Leállításhoz stop()-ot használunk, nem abort()-ot.
+        _rec: null,
+        _recBusy: false,
+
         // Az app verziója (a Hangfelismerés naplóban látszik, így ellenőrizhető, hogy frissült-e).
-        version: '2026-11-28c',
+        version: '2026-11-28d',
 
         // Diagnosztikai napló (Beállítások → Hangfelismerés napló), hogy iPhone-on is lássuk, mi történik.
         log: function (msg) {
@@ -230,7 +236,8 @@ window.zseb = {
             };
 
             const startOne = function () {
-                const rec = new Rec();
+                if (!s._rec) { s._rec = new Rec(); s.log('új felismerő létrehozva'); }
+                const rec = s._rec;
                 sess.segStart = Date.now();
                 rec.lang = lang;
                 rec.interimResults = true;
@@ -264,6 +271,7 @@ window.zseb = {
                 };
                 rec.onerror = function (e) { sess.lastError = e.error || 'unknown'; s.log('onerror: ' + sess.lastError); };
                 rec.onend = function () {
+                    s._recBusy = false;
                     s.log('onend');
                     if (s._session !== sess) return;            // közben megszakították
                     sess.prefix = sess.text;
@@ -291,12 +299,21 @@ window.zseb = {
                     finish();
                 };
                 s.log('start() lang=' + lang);
-                rec.start();
+                s._recBusy = true;
+                try {
+                    rec.start();
+                } catch (eStart) {
+                    // Még fut az előző (InvalidStateError): eldobjuk, és új példánnyal próbáljuk.
+                    s.log('start() hiba: ' + eStart + ' – új felismerő');
+                    try { rec.onend = null; rec.stop(); } catch (e4) { }
+                    s._rec = null;
+                    startOne();
+                }
             };
 
             sess.watchdog = setTimeout(function () {
                 sess.userStop = true;
-                try { sess.rec && sess.rec.abort(); } catch (e) { }
+                try { sess.rec && sess.rec.stop(); } catch (e) { }
             }, 65000);
             sess.noResultTimer = setTimeout(function () { if (!sess.gotResult && s._session === sess) status('no-result'); }, 10000);
 
@@ -311,8 +328,26 @@ window.zseb = {
                 }
             }, 4000);
 
+            const begin = function (waited) {
+                if (s._session !== sess) return;
+                if (s._recBusy && waited < 1500) {
+                    if (waited === 0) s.log('az előző felismerés még fut – várakozás');
+                    setTimeout(function () { begin(waited + 100); }, 100);
+                    return;
+                }
+                if (s._recBusy) { s.log('nem állt le – új felismerő'); s._rec = null; s._recBusy = false; }
+                try {
+                    startOne();
+                } catch (err) {
+                    s.log('start() hiba: ' + err);
+                    clearTimers();
+                    s._session = null;
+                    dotnet.invokeMethodAsync('OnSpeechError', 'start-failed');
+                    dotnet.invokeMethodAsync('OnSpeechEnd', '', false);
+                }
+            };
             try {
-                startOne();
+                begin(0);
             } catch (err) {
                 s.log('start() hiba: ' + err);
                 clearTimers();
@@ -386,9 +421,10 @@ window.zseb = {
             clearInterval(sess.silenceTimer);
             const rec = sess.rec;
             if (rec) {
-                rec.onstart = rec.onresult = rec.onerror = rec.onend = null;
+                rec.onstart = rec.onresult = rec.onerror = null;
                 rec.onaudiostart = rec.onsoundstart = rec.onspeechstart = null;
-                try { rec.abort(); } catch (e) { }
+                rec.onend = function () { s._recBusy = false; s.log('onend (lezárt felvétel)'); };
+                if (s._recBusy) { try { rec.stop(); } catch (e) { } }
             }
         },
 
