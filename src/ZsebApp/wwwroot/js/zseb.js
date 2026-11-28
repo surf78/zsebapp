@@ -66,8 +66,14 @@ window.zseb = {
         // gyakran 2–4 mp kell, mire az első szót visszaadja – 5 mp túl kevés volt).
         startSilenceMs: 12000,
 
+        // Újraindítás egy szünet után: KIKAPCSOLVA. iOS 18/Safari 27-en az előző felismerés vége után azonnal
+        // indított új felismerő „süket” lesz (onstart és onaudiostart egyszerre, hang nem jön), és ez az állapot
+        // az app újraindításáig megmarad – a következő koppintásra sem hall semmit. Ezért egy felvétel = egy
+        // felismerés: az iPhone a beszéd szünetekor zárja le, és mi akkor mentünk.
+        autoRestart: false,
+
         // Az app verziója (a Hangfelismerés naplóban látszik, így ellenőrizhető, hogy frissült-e).
-        version: '2026-11-28b',
+        version: '2026-11-28c',
 
         // Diagnosztikai napló (Beállítások → Hangfelismerés napló), hogy iPhone-on is lássuk, mi történik.
         log: function (msg) {
@@ -173,7 +179,7 @@ window.zseb = {
             sess.silenceTimer = setInterval(function () {
                 if (s._session !== sess) { clearInterval(sess.silenceTimer); return; }
                 if (sess.committed || sess.userStop) return;
-                if (!sess.lastNorm && !sess.heardSpeech && !sess.kicking && sess.kicks < 2 && sess.rec &&
+                if (!sess.lastNorm && !sess.heardSpeech && !sess.kicking && sess.kicks < 0 && sess.rec &&
                     Date.now() - (sess.segStart || sess.started) > 4000) {
                     // Az iPhone néha „süket” felismerőt ad (főleg egy előző felvétel után): a mikrofon elindul,
                     // de hangot nem kap. Ilyenkor csendben újat indítunk (legfeljebb kétszer).
@@ -276,7 +282,7 @@ window.zseb = {
                         return;
                     }
                     // Szünet után újraindítjuk, amíg a "vége" el nem hangzik (max. 60 mp).
-                    if (stopWord && !sess.committed && !sess.userStop &&
+                    if (s.autoRestart && stopWord && !sess.committed && !sess.userStop &&
                         Date.now() - sess.started < 60000 && sess.restarts < 30) {
                         sess.restarts++;
                         s.log('újraindítás #' + sess.restarts);
