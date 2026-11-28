@@ -67,7 +67,7 @@ window.zseb = {
         startSilenceMs: 12000,
 
         // Az app verziója (a Hangfelismerés naplóban látszik, így ellenőrizhető, hogy frissült-e).
-        version: '2026-11-28a',
+        version: '2026-11-28b',
 
         // Diagnosztikai napló (Beállítások → Hangfelismerés napló), hogy iPhone-on is lássuk, mi történik.
         log: function (msg) {
@@ -156,7 +156,7 @@ window.zseb = {
                 dotnet: dotnet, rec: null, prefix: '', text: '', committed: false, userStop: false,
                 gotStart: false, gotResult: false, restarts: 0, lastError: null, started: Date.now(),
                 watchdog: 0, noResultTimer: 0, noStartTimer: 0, silenceTimer: 0,
-                lastNorm: '', lastChange: Date.now()
+                lastNorm: '', lastChange: Date.now(), kicks: 0, kicking: false, segStart: 0
             };
             s._session = sess;
 
@@ -173,6 +173,16 @@ window.zseb = {
             sess.silenceTimer = setInterval(function () {
                 if (s._session !== sess) { clearInterval(sess.silenceTimer); return; }
                 if (sess.committed || sess.userStop) return;
+                if (!sess.lastNorm && !sess.heardSpeech && !sess.kicking && sess.kicks < 2 && sess.rec &&
+                    Date.now() - (sess.segStart || sess.started) > 4000) {
+                    // Az iPhone néha „süket” felismerőt ad (főleg egy előző felvétel után): a mikrofon elindul,
+                    // de hangot nem kap. Ilyenkor csendben újat indítunk (legfeljebb kétszer).
+                    sess.kicks++;
+                    sess.kicking = true;
+                    s.log('4 mp alatt nincs hang – felismerő újraindítása #' + sess.kicks);
+                    try { sess.rec.abort(); } catch (e) { sess.kicking = false; }
+                    return;
+                }
                 if (!sess.lastNorm) {
                     // Semmi nem hangzott el: a mikrofon tényleges indulása után startSilenceMs-sel leállunk, mentés nélkül.
                     // Ha az iPhone már beszédet érzékelt (onspeechstart), még a szövegre várunk (legfeljebb +8 mp).
@@ -215,6 +225,7 @@ window.zseb = {
 
             const startOne = function () {
                 const rec = new Rec();
+                sess.segStart = Date.now();
                 rec.lang = lang;
                 rec.interimResults = true;
                 rec.continuous = false;
@@ -252,6 +263,12 @@ window.zseb = {
                     sess.prefix = sess.text;
                     const err = sess.lastError;
                     sess.lastError = null;
+                    if (sess.kicking) {
+                        sess.kicking = false;
+                        if (!sess.committed && !sess.userStop) {
+                            try { startOne(); return; } catch (e3) { s.log('újraindítás hiba: ' + e3); }
+                        }
+                    }
                     if (err && err !== 'no-speech' && err !== 'aborted') {
                         // Ha már van szöveg, nem hibát jelzünk, hanem mentjük (finish).
                         if (!sess.text.trim()) dotnet.invokeMethodAsync('OnSpeechError', err);
