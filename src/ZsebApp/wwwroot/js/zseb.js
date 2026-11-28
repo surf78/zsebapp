@@ -86,7 +86,7 @@ window.zseb = {
         _usedOnce: false,
 
         // Az app verziója (a Hangfelismerés naplóban látszik, így ellenőrizhető, hogy frissült-e).
-        version: '2026-11-28e',
+        version: '2026-11-28f',
 
         // Diagnosztikai napló (Beállítások → Hangfelismerés napló), hogy iPhone-on is lássuk, mi történik.
         log: function (msg) {
@@ -110,6 +110,11 @@ window.zseb = {
                 '----'
             ];
             return head.concat(window.zseb.speech._log).join('\n');
+        },
+
+        // A napló vágólapra másolása (egy hívásban, hogy az iPhone a koppintáshoz kösse).
+        copyLog: function () {
+            return window.zseb.copyText(window.zseb.speech.getLog());
         },
 
         isSupported: function () {

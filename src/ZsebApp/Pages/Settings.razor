@@ -169,7 +169,20 @@
     </section>
     @if (speechLog is not null)
     {
-        <pre class="card speech-log">@speechLog</pre>
+        <div class="speech-log-wrap">
+            <pre class="card speech-log">@speechLog</pre>
+            <button type="button" class="icon-btn speech-log-copy" @onclick="CopySpeechLog" aria-label="Napló másolása">
+                <Icon Name="@(logCopied == true ? "check" : "copy")" Size="18" />
+            </button>
+        </div>
+        @if (logCopied == true)
+        {
+            <p class="hint">A napló a vágólapra került – illeszd be az üzenetbe.</p>
+        }
+        else if (logCopied == false)
+        {
+            <p class="hint">Nem sikerült másolni – tartsd az ujjad a szövegen, és jelöld ki kézzel.</p>
+        }
         <p class="hint">Ha a mikrofon nem működik: próbáld ki a Teendők oldalon, majd gyere vissza ide, és küldj képet erről a naplóról.</p>
     }
 
@@ -190,8 +203,20 @@
     private Backup? pendingImport;
     private string? speechLog;
 
-    private async Task ShowSpeechLog() =>
+    private bool? logCopied;
+
+    private async Task ShowSpeechLog()
+    {
         speechLog = await JS.InvokeAsync<string>("zseb.speech.getLog");
+        logCopied = null;
+    }
+
+    /// <summary>A napló vágólapra másolása (a JS a friss naplót másolja, nem a megjelenítettet).</summary>
+    private async Task CopySpeechLog()
+    {
+        logCopied = await JS.InvokeAsync<bool>("zseb.speech.copyLog");
+        speechLog = await JS.InvokeAsync<string>("zseb.speech.getLog");
+    }
     private string? message;
 
     protected override Task OnInitializedAsync() => Data.EnsureLoadedAsync();

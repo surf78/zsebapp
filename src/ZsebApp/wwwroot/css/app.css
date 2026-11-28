@@ -1282,3 +1282,8 @@ a.action { text-decoration: none; }
 .meter-expand-status { margin: 0; font-size: 0.95rem; }
 .meter-expand .btn-row { margin: 0; }
 .meter-expand-status .meter-due { font-size: inherit; }
+
+/* Hangfelismerés napló: másolás gomb a doboz jobb felső sarkában */
+.speech-log-wrap { position: relative; }
+.speech-log-wrap .speech-log { padding-right: 52px; }
+.speech-log-copy { position: absolute; top: 8px; right: 8px; background: var(--glass-strong); }
