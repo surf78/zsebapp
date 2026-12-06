@@ -64,10 +64,11 @@
                 @foreach (var (h, day) in upcoming.Concat(past))
                 {
                     var done = day is { } dd && dd < today;
-                    <li class="card school-card @(h.Olvasott ? null : "unread") @(done ? "past" : null)" @key="h.Id" @onclick="() => MarkReadHazi(h)">
+                    var isNew = !h.Olvasott && !done;
+                    <li class="card school-card @(isNew ? "unread" : null) @(done ? "past" : null)" @key="h.Id" @onclick="() => MarkReadHazi(h)">
                         <div class="school-head">
                             <span class="school-subject">@(h.Tantargy ?? "Házi feladat")</span>
-                            @if (!h.Olvasott)
+                            @if (isNew)
                             {
                                 <span class="school-new">ÚJ</span>
                             }
@@ -140,7 +141,8 @@
 @code {
     private string tab = "hazi";
 
-    private int NewHazi => Sync.Iskola.Hazi.Count(h => !h.Olvasott);
+    /// <summary>Új = olvasatlan és még nem járt le (a lejártakat nem jelöljük újnak).</summary>
+    private int NewHazi => Sync.Iskola.Hazi.Count(h => !h.Olvasott && !(DueDay(h) is { } d && d < DateOnly.FromDateTime(DateTime.Today)));
     private int NewJegy => Sync.Iskola.Jegyek.Count(j => !j.Olvasott);
 
     protected override void OnInitialized()
