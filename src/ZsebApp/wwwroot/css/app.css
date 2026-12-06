@@ -1238,7 +1238,8 @@ a.action { text-decoration: none; }
 .school-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .school-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
 .school-card.unread { border-left: 4px solid var(--accent); }
-.school-card.past { opacity: 0.55; }
+.school-card.past { background: var(--glass-strong); }
+.school-card.past .school-due { color: var(--muted); font-weight: 600; }
 .school-head { display: flex; align-items: center; gap: 8px; }
 .school-subject { font-weight: 800; font-size: 16px; flex: 1; min-width: 0; }
 .school-new { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; }
