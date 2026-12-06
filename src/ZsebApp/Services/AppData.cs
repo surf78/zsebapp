@@ -76,6 +76,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             await SaveBillTemplatesAsync();
             await SaveBillsAsync();
             await SaveMetersAsync();
+            if (settingsDirty) { settingsDirty = false; await SaveSettingsAsync(); }
         }
     }
 
@@ -98,9 +99,22 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         ("Víz – Locsoló", "Víz – Locsoló (586)"),
     ];
 
+    /// <summary>Megszűnt csoportok és mérők (2026-12: a Székfű utcai lakás) – minden adatukkal törlődnek,
+    /// a közös tárból jövő régi adatokból is.</summary>
+    private static readonly string[] RemovedGroups = ["Lakás (Székfű)"];
+    private static readonly string[] RemovedMeters = ["Áram – Lakás", "Villany – Lakás"];
+
+    private bool settingsDirty;
+
+    private static bool IsRemovedGroup(string? g) =>
+        g is not null && RemovedGroups.Any(r => string.Equals(g.Trim(), r, StringComparison.OrdinalIgnoreCase));
+
     private bool NeedsGroupMigration() =>
         GroupRenames.Any(r => BillTemplates.Any(t => t.Group == r.Old) || Bills.Any(b => b.Group == r.Old))
-        || MeterRenames.Any(r => Meters.Any(m => m.Meter == r.Old));
+        || MeterRenames.Any(r => Meters.Any(m => m.Meter == r.Old))
+        || BillTemplates.Any(t => IsRemovedGroup(t.Group)) || Bills.Any(b => IsRemovedGroup(b.Group))
+        || Meters.Any(m => RemovedMeters.Contains(m.Meter))
+        || (Settings.MeterDeadlines ?? []).Any(d => RemovedMeters.Contains(d.Meter));
 
     /// <summary>A régi csoportneveket átírja az újra. Igaz, ha változott valami.</summary>
     private bool MigrateGroupNames()
@@ -113,6 +127,15 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         }
         foreach (var (oldName, newName) in MeterRenames)
             foreach (var m in Meters.Where(m => m.Meter == oldName)) { m.Meter = newName; changed = true; }
+        // Megszűnt csoport / mérő: a fix tételek, a számlák és a leolvasások törlése.
+        changed |= BillTemplates.RemoveAll(t => IsRemovedGroup(t.Group)) > 0;
+        changed |= Bills.RemoveAll(b => IsRemovedGroup(b.Group)) > 0;
+        changed |= Meters.RemoveAll(m => RemovedMeters.Contains(m.Meter)) > 0;
+        if ((Settings.MeterDeadlines ?? []).RemoveAll(d => RemovedMeters.Contains(d.Meter)) > 0)
+        {
+            changed = true;
+            settingsDirty = true;
+        }
         return changed;
     }
 
@@ -124,6 +147,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         await SaveBillTemplatesAsync();
         await SaveBillsAsync();
         await SaveMetersAsync();
+        if (settingsDirty) { settingsDirty = false; await SaveSettingsAsync(); }
         Changed?.Invoke();
     }
 
@@ -198,7 +222,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             _ => json,
         };
         if (syncName == "todos") TodosChanged?.Invoke();
-        if (syncName is "bills" or "billtemplates" or "meters" && NeedsGroupMigration()) _ = MigrateGroupNamesLaterAsync();
+        if (syncName is "bills" or "billtemplates" or "meters" or "settings" && NeedsGroupMigration()) _ = MigrateGroupNamesLaterAsync();
         Changed?.Invoke();
         return result;
     }

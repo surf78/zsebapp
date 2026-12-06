@@ -111,7 +111,7 @@ public sealed class Bill
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
-    /// <summary>Csoport, pl. "Ház (Petrőczy)", "Lakás (Székfű)", "Rendszeres utalás". Üres = Egyéb.</summary>
+    /// <summary>Csoport, pl. "Ház (Petrőczy)", "Rendszeres utalás". Üres = Egyéb.</summary>
     public string Group { get; set; } = "";
     /// <summary>Összeg forintban.</summary>
     public int Amount { get; set; }
@@ -140,7 +140,7 @@ public sealed class Bill
     public string EffectiveMonth => Month ?? BillMonth.Key(EffectiveDate);
 }
 
-/// <summary>Fix (minden hónapban esedékes) tétel, pl. Lakás (Székfű) – Közös költség.</summary>
+/// <summary>Fix (minden hónapban esedékes) tétel, pl. Ház (Petrőczy) – Víz.</summary>
 public sealed class BillTemplate
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -163,10 +163,6 @@ public static class BillDefaults
         new() { Group = "Ház (Petrőczy)", Name = "Víz" },
         new() { Group = "Ház (Petrőczy)", Name = "Áram" },
         new() { Group = "Ház (Petrőczy)", Name = "Hulladékszállítás" },
-        new() { Group = "Lakás (Székfű)", Name = "Gázszámla" },
-        new() { Group = "Lakás (Székfű)", Name = "Víz" },
-        new() { Group = "Lakás (Székfű)", Name = "Áram" },
-        new() { Group = "Lakás (Székfű)", Name = "Közös költség" },
         new() { Group = "Rendszeres utalás", Name = "Babaváró", DefaultAmount = 45834 },
         new() { Group = "Rendszeres utalás", Name = "Nyugdíj-megtakarítás", DefaultAmount = 39848 },
         new() { Group = "Rendszeres utalás", Name = "YouTube", DefaultAmount = 6990 },
@@ -220,7 +216,7 @@ public sealed class MeterDeadline
 public sealed class MeterReading
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    /// <summary>A mérő neve: "Gáz", "Áram – Ház", "Áram – Lakás", "Víz – Locsoló (586)" vagy "Víz – Főóra (405)" (lásd <see cref="MeterTypes"/>).</summary>
+    /// <summary>A mérő neve: "Gáz", "Áram – Ház", "Víz – Locsoló (586)" vagy "Víz – Főóra (405)" (lásd <see cref="MeterTypes"/>).</summary>
     public string Meter { get; set; } = MeterTypes.All[0].Name;
     public decimal Value { get; set; }
     public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Now);
@@ -235,7 +231,6 @@ public static class MeterTypes
     [
         new("Gáz", "m³", "#ff7a00", "flame"),
         new("Áram – Ház", "kWh", "#e0a800", "bolt"),
-        new("Áram – Lakás", "kWh", "#8a6df0", "bolt"),
         new("Víz – Locsoló (586)", "m³", "#12a37a", "drop"),
         new("Víz – Főóra (405)", "m³", "#0a8fc4", "drop"),
     ];
