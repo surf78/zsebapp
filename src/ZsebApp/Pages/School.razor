@@ -165,14 +165,15 @@
 
     private static readonly string[] DayNames = ["vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"];
 
+    /// <summary>Nap és dátum együtt, pl. „holnap – kedd, dec. 9.”, „szerda, dec. 10.”, „lejárt: szerda, dec. 3.”.</summary>
     private static string DueLabel(DateOnly? day, DateOnly today)
     {
         if (day is not { } d) return "";
-        if (d == today) return "ma";
-        if (d == today.AddDays(1)) return "holnap";
-        if (d > today && d <= today.AddDays(6)) return DayNames[(int)d.DayOfWeek];
-        if (d < today) return "lejárt: " + Fmt.SmartDate(d);
-        return Fmt.SmartDate(d);
+        var full = $"{DayNames[(int)d.DayOfWeek]}, {Fmt.TinyDate(d)}";
+        if (d == today) return "ma – " + full;
+        if (d == today.AddDays(1)) return "holnap – " + full;
+        if (d < today) return "lejárt: " + full;
+        return full;
     }
 
     private static string GradeText(IskolaJegy j)
