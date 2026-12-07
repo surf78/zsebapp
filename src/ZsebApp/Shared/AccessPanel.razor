@@ -1,0 +1,112 @@
+@implements IDisposable
+@inject SyncService Sync
+@inject AppData Data
+
+@* Jogosultságok: csak a tulajdonos (admin) látja, és csak ha van más tag is a közös tárban. *@
+@if (Sync.State.Connected && Sync.State.IsOwner)
+{
+    var others = Sync.State.Members.Where(m => !string.Equals(m, Sync.State.Email, StringComparison.OrdinalIgnoreCase)).ToList();
+    <p class="section-label">Jogosultságok</p>
+    @if (others.Count == 0)
+    {
+        <p class="hint">Még nincs más tag a közös tárban. Ha meghívsz valakit, itt állíthatod be, mit láthat és szerkeszthet.</p>
+    }
+    else
+    {
+        @foreach (var email in others)
+        {
+            var a = Get(email);
+            <section class="card access-card" @key="email">
+                <div class="access-email">@email</div>
+                <div class="segmented" role="radiogroup" aria-label="@($"{email} jogai")">
+                    <button type="button" role="radio" aria-checked="@(!a.ReadOnly ? "true" : "false")"
+                            class="seg @(!a.ReadOnly ? "selected" : null)" @onclick="() => SetReadOnly(email, false)">Írás és olvasás</button>
+                    <button type="button" role="radio" aria-checked="@(a.ReadOnly ? "true" : "false")"
+                            class="seg @(a.ReadOnly ? "selected" : null)" @onclick="() => SetReadOnly(email, true)">Csak olvasás</button>
+                </div>
+                <div class="access-tabs">
+                    <span class="access-tabs-label">Látható felületek</span>
+                    @foreach (var t in AppTabs.Hideable)
+                    {
+                        var on = !a.HiddenTabs.Contains(t.Key);
+                        <label class="check-row" @key="@(t.Key + gen)">
+                            <input type="checkbox" checked="@on" @onchange="e => SetTab(email, t.Key, e.Value is true)" />
+                            <span>@t.Label</span>
+                        </label>
+                    }
+                </div>
+                @if (error is not null && errorFor == email)
+                {
+                    <p class="error">@error</p>
+                }
+            </section>
+        }
+        <p class="hint">A Beállításokat csak te látod. A „Csak olvasás” a felületen tiltja a módosítást (a gombok eltűnnek, a módosítás nem mentődik).</p>
+    }
+}
+
+@code {
+    private string? error;
+    private string? errorFor;
+    private int gen;
+
+    protected override void OnInitialized()
+    {
+        Sync.StateChanged += OnChanged;
+        Data.Changed += OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Sync.StateChanged -= OnChanged;
+        Data.Changed -= OnChanged;
+    }
+
+    private MemberAccess Get(string email) =>
+        Data.Settings.MemberAccess.FirstOrDefault(x => string.Equals(x.Email, email, StringComparison.OrdinalIgnoreCase))
+        ?? new MemberAccess { Email = email };
+
+    private MemberAccess GetOrAdd(string email)
+    {
+        var a = Data.Settings.MemberAccess.FirstOrDefault(x => string.Equals(x.Email, email, StringComparison.OrdinalIgnoreCase));
+        if (a is null)
+        {
+            a = new MemberAccess { Email = email };
+            Data.Settings.MemberAccess.Add(a);
+        }
+        return a;
+    }
+
+    private async Task SetReadOnly(string email, bool readOnly)
+    {
+        GetOrAdd(email).ReadOnly = readOnly;
+        error = null;
+        await Data.SaveSettingsAsync();
+    }
+
+    private async Task SetTab(string email, string key, bool visible)
+    {
+        var a = GetOrAdd(email);
+        a.HiddenTabs ??= [];
+        if (visible)
+        {
+            a.HiddenTabs.Remove(key);
+        }
+        else
+        {
+            if (AppTabs.Hideable.Count(t => !a.HiddenTabs.Contains(t.Key)) <= 1)
+            {
+                error = "Legalább egy felületnek láthatónak kell maradnia.";
+                gen++;   // a böngésző már kivette a pipát – újrarajzoljuk bejelölve
+                errorFor = email;
+                StateHasChanged();
+                return;
+            }
+            if (!a.HiddenTabs.Contains(key)) a.HiddenTabs.Add(key);
+        }
+        error = null;
+        await Data.SaveSettingsAsync();
+    }
+}

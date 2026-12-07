@@ -57,6 +57,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         Settings.TodoGroups ??= [];
         Settings.BankAliases ??= [];
         Settings.MeterDeadlines ??= [];
+        Settings.MemberAccess ??= [];
         await store.RemoveAsync(CurrentTodoGroupKey);   // régi verzióból maradt
 
         // Fix tételek: első indításkor (vagy teljes törlés után) az alapértelmezett lista.
@@ -143,6 +144,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
     private async Task MigrateGroupNamesLaterAsync()
     {
         await Task.Delay(300);
+        if (ReadOnly) return;   // az írni tudó telefon végzi el
         if (!MigrateGroupNames()) return;
         await SaveBillTemplatesAsync();
         await SaveBillsAsync();
@@ -173,8 +175,22 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
     public Task SaveSettingsAsync() => SaveAsync(SettingsKey, Settings, AppJsonContext.Default.AppSettings);
 
     /// <summary>Mentés a telefonra, és (ha van kapcsolat) a változások kiírása a közös tárba.</summary>
+    /// <summary>Csak olvasási jog (a MainLayout állítja az <see cref="AccessInfo"/> alapján): a mentés nem történik meg,
+    /// a memóriában végzett módosítás visszaáll a tárolt állapotra.</summary>
+    public bool ReadOnly { get; set; }
+
+    /// <summary>Csak olvasási jog miatt elutasított mentés.</summary>
+    public event Action? WriteBlocked;
+
     private async Task SaveAsync<T>(string key, T value, JsonTypeInfo<T> typeInfo)
     {
+        if (ReadOnly)
+        {
+            var stored = await store.GetRawAsync(key);
+            if (stored is not null) ApplyRemote(SyncName(key), stored);
+            WriteBlocked?.Invoke();
+            return;
+        }
         var json = JsonSerializer.Serialize(value, typeInfo);
         await store.SetRawAsync(key, json);
         if (SyncActive)
@@ -265,6 +281,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             incoming.TodoGroups ??= [];
             incoming.BankAliases ??= [];
             incoming.MeterDeadlines ??= [];
+            incoming.MemberAccess ??= [];
             Settings = incoming;
         }
         var result = JsonSerializer.Serialize(Settings, AppJsonContext.Default.AppSettings);

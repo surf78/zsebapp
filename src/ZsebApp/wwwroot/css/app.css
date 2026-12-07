@@ -1290,3 +1290,32 @@ a.action { text-decoration: none; }
 .speech-log-wrap { position: relative; }
 .speech-log-wrap .speech-log { padding-right: 52px; }
 .speech-log-copy { position: absolute; top: 8px; right: 8px; background: var(--glass-strong); }
+
+/* ---------- Jogosultságok ---------- */
+.access-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.access-email { font-weight: 800; overflow-wrap: anywhere; }
+.access-tabs { display: flex; flex-direction: column; gap: 4px; }
+.access-tabs-label { font-size: 13px; color: var(--muted); font-weight: 700; }
+
+/* Csak olvasási jog: a szerkesztő elemek eltűnnek / nem koppinthatók (a mentést az AppData is tiltja). */
+.ro-banner { margin: 8px 16px 0; padding: 8px 12px; border-radius: 12px; background: rgba(230, 150, 0, 0.18); color: #9a5b00; font-size: 13px; font-weight: 700; text-align: center; }
+@media (prefers-color-scheme: dark) { .ro-banner { color: #ffc25a; } }
+.app.readonly .voice-fab,
+.app.readonly .topbar .icon-btn.primary,
+.app.readonly .add-row,
+.app.readonly .add-chip,
+.app.readonly .card.form,
+.app.readonly form.card,
+.app.readonly .icon-btn.ghost,
+.app.readonly .icon-btn.danger,
+.app.readonly .link-btn.danger,
+.app.readonly .meter-expand,
+.app.readonly .group-edit,
+.app.readonly .bank-fetch { display: none !important; }
+.app.readonly .status-pill,
+.app.readonly .check,
+.app.readonly .tappable-area,
+.app.readonly .link-like,
+.app.readonly .group-main,
+.app.readonly .editor-title,
+.app.readonly .editor-body { pointer-events: none; }

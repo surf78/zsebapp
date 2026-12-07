@@ -201,6 +201,9 @@ public sealed class AppSettings
     public long? BankBalance { get; set; }
     public DateTime? BankBalanceAt { get; set; }
 
+    /// <summary>Jogosultságok a közös tár tagjainak (a tulajdonos = admin, rá nem vonatkozik). Akinek nincs sora: írhat, mindent lát.</summary>
+    public List<MemberAccess> MemberAccess { get; set; } = [];
+
     /// <summary>Mérőórák diktálási határideje (minden hónap N. napjáig). Régi beállításokban nincs – üres lista.</summary>
     public List<MeterDeadline> MeterDeadlines { get; set; } = [];
 }
@@ -350,4 +353,25 @@ public sealed class IskolaData
     public List<IskolaHazi> Hazi { get; set; } = [];
     public List<IskolaJegy> Jegyek { get; set; } = [];
     public IskolaStatus? Status { get; set; }
+}
+
+/// <summary>Egy tag jogai: csak olvasás, illetve a rejtett felületek (<see cref="AppTabs"/> kulcsai).</summary>
+public sealed class MemberAccess
+{
+    public string Email { get; set; } = "";
+    public bool ReadOnly { get; set; }
+    public List<string> HiddenTabs { get; set; } = [];
+}
+
+/// <summary>A tagonként elrejthető felületek (kulcs, felirat). A Beállításokat csak az admin látja.</summary>
+public static class AppTabs
+{
+    public static readonly IReadOnlyList<(string Key, string Label, string Path)> Hideable =
+    [
+        ("teendok", "Teendők", ""),
+        ("jegyzetek", "Jegyzetek", "jegyzetek"),
+        ("kiadasok", "Kiadások", "kiadasok"),
+        ("szamlak", "Számlák", "szamlak"),
+        ("iskola", "Iskola", "iskola"),
+    ];
 }

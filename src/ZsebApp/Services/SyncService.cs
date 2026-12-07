@@ -97,6 +97,7 @@ public sealed class SyncService(IJSRuntime js, AppData data) : IDisposable
     [JSInvokable]
     public async Task<bool> OnSmsInbox(string id, string text, string? at)
     {
+        if (data.ReadOnly) return false;   // csak olvasási jog: egy írni tudó telefon dolgozza fel
         var ok = await ProcessInboxItem(id, text, at);
         if (ok)
         {

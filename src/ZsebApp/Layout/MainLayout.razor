@@ -5,14 +5,18 @@
 @inject AppData Data
 @inject SyncService Sync
 
-<div class="app" data-tab-index="@TabIndex(currentPath ?? "")" data-tab-count="@Tabs.Length">
+<div class="app @(Access.ReadOnly ? "readonly" : null)" data-tab-index="@TabIndex(currentPath ?? "")" data-tab-count="@Tabs.Length">
     @* A @key miatt minden fülváltásnál újraépül, így lejátszódik a csúszó animáció. *@
     <main class="content @animClass" @key="currentPath">
+        @if (Access.ReadOnly)
+        {
+            <p class="ro-banner">Csak olvasási jogod van – a módosítások nem mentődnek.</p>
+        }
         @Body
     </main>
 
     @* Lebegő mikrofon gomb: bárhonnan teendő rögzíthető hanggal („… vége”). A Teendők oldalon saját gomb van. *@
-    @if (!IsTodosPage)
+    @if (ShowFab)
     {
         <button type="button" class="voice-fab @(voiceListening ? "listening" : null)" @ref="voiceFab"
                 aria-label="@(voiceListening ? "Felvétel leállítása" : "Teendő rögzítése hanggal")">
@@ -49,30 +53,13 @@
     }
 
     <nav class="tabbar" aria-label="Fő navigáció">
-        <NavLink class="tab" href="" Match="NavLinkMatch.All">
-            <Icon Name="list" />
-            <span>Teendők</span>
-        </NavLink>
-        <NavLink class="tab" href="jegyzetek">
-            <Icon Name="note" />
-            <span>Jegyzetek</span>
-        </NavLink>
-        <NavLink class="tab" href="kiadasok">
-            <Icon Name="wallet" />
-            <span>Kiadások</span>
-        </NavLink>
-        <NavLink class="tab" href="szamlak">
-            <Icon Name="receipt" />
-            <span>Számlák</span>
-        </NavLink>
-        <NavLink class="tab" href="iskola">
-            <Icon Name="school" />
-            <span>Iskola</span>
-        </NavLink>
-        <NavLink class="tab" href="beallitasok">
-            <Icon Name="gear" />
-            <span>Beállítások</span>
-        </NavLink>
+        @foreach (var t in VisibleTabs)
+        {
+            <NavLink class="tab" href="@t" Match="@(t == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" @key="t">
+                <Icon Name="@TabIcon(t)" />
+                <span>@TabLabel(t)</span>
+            </NavLink>
+        }
     </nav>
 </div>
 
@@ -97,6 +84,62 @@
 
     private bool IsTodosPage => TabIndex(currentPath ?? "") == 0;
 
+    // ---------- Jogosultságok ----------
+
+    private AccessInfo Access = AccessInfo.Full;
+
+    /// <summary>A lebegő mikrofon: a Teendők oldalon saját gomb van; csak olvasásnál és rejtett Teendőknél nincs.</summary>
+    private bool ShowFab => !IsTodosPage && !Access.ReadOnly && Access.CanSeePath("");
+
+    private IEnumerable<string> VisibleTabs => Tabs.Where(Access.CanSeePath);
+
+    private static string TabIcon(string t) => t switch
+    {
+        "" => "list", "jegyzetek" => "note", "kiadasok" => "wallet", "szamlak" => "receipt", "iskola" => "school", _ => "gear",
+    };
+
+    private static string TabLabel(string t) => t switch
+    {
+        "" => "Teendők", "jegyzetek" => "Jegyzetek", "kiadasok" => "Kiadások", "szamlak" => "Számlák", "iskola" => "Iskola", _ => "Beállítások",
+    };
+
+    protected override void OnInitialized()
+    {
+        Sync.StateChanged += OnAccessMaybeChanged;
+        Data.Changed += OnAccessMaybeChanged;
+        Data.WriteBlocked += OnWriteBlocked;
+        UpdateAccess();
+    }
+
+    private void OnAccessMaybeChanged() => InvokeAsync(() =>
+    {
+        if (UpdateAccess()) StateHasChanged();
+    });
+
+    private void OnWriteBlocked() => InvokeAsync(() =>
+    {
+        ShowToast("Csak olvasási jogod van – a módosítás nem mentődött.");
+        StateHasChanged();
+    });
+
+    /// <summary>Újraszámolja a jogokat; ha a mostani oldal nem látható, az első láthatóra lép. Igaz, ha változott.</summary>
+    private bool UpdateAccess()
+    {
+        var next = AccessInfo.For(Sync.State, Data.Settings);
+        var changed = next.IsAdmin != Access.IsAdmin || next.ReadOnly != Access.ReadOnly
+            || !next.HiddenTabs.OrderBy(x => x).SequenceEqual(Access.HiddenTabs.OrderBy(x => x));
+        Access = next;
+        Data.ReadOnly = next.ReadOnly;
+        var first = (currentPath ?? "").Split('?', '#')[0].Trim('/').Split('/')[0];
+        if (first == "index.html") first = "";
+        if (!Access.CanSeePath(first))
+        {
+            var target = VisibleTabs.FirstOrDefault();
+            if (target is not null) Nav.NavigateTo(target);
+        }
+        return changed;
+    }
+
     /// <summary>Az útvonalhoz tartozó fül indexe; az alnézetek (pl. szamlak/merok) a szülő fülhöz tartoznak.</summary>
     public static int TabIndex(string path)
     {
@@ -114,6 +157,7 @@
         int from = currentPath is null ? -1 : TabIndex(currentPath), to = TabIndex(path);
         animClass = from < 0 || to < 0 || from == to ? null : to > from ? "slide-from-right" : "slide-from-left";
         currentPath = path;
+        UpdateAccess();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -127,12 +171,12 @@
         }
 
         // A lebegő gomb a Teendők oldalon eltűnik, máshol újra megjelenik – ilyenkor újra kell csatolni.
-        if (!IsTodosPage && !voiceFabAttached && selfRef is not null)
+        if (ShowFab && !voiceFabAttached && selfRef is not null)
         {
             voiceFabAttached = true;
             await JS.InvokeVoidAsync("zseb.speech.attach", voiceFab, selfRef, SpeechText.Language, SpeechText.StopWord);
         }
-        else if (IsTodosPage && voiceFabAttached)
+        else if (!ShowFab && voiceFabAttached)
         {
             voiceFabAttached = false;
         }
@@ -143,11 +187,14 @@
     [JSInvokable]
     public void OnSwipe(int direction)
     {
+        var visible = VisibleTabs.ToList();
         var index = TabIndex(currentPath ?? "");
         if (index < 0) return;
-        var target = index + direction;
-        if (target < 0 || target >= Tabs.Length) return;
-        Nav.NavigateTo(Tabs[target]);
+        var pos = visible.IndexOf(Tabs[index]);
+        if (pos < 0) return;
+        var target = pos + direction;
+        if (target < 0 || target >= visible.Count) return;
+        Nav.NavigateTo(visible[target]);
     }
 
     // ---------- Hangrögzítés a lebegő gombbal ----------
@@ -245,6 +292,9 @@
 
     public async ValueTask DisposeAsync()
     {
+        Sync.StateChanged -= OnAccessMaybeChanged;
+        Data.Changed -= OnAccessMaybeChanged;
+        Data.WriteBlocked -= OnWriteBlocked;
         toastCts?.Cancel();
         try
         {
