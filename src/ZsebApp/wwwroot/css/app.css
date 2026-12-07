@@ -1319,3 +1319,4 @@ a.action { text-decoration: none; }
 .app.readonly .group-main,
 .app.readonly .editor-title,
 .app.readonly .editor-body { pointer-events: none; }
+.access-card .seg.selected { background: var(--ocean); color: #fff; box-shadow: var(--ocean-shadow); }
