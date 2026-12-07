@@ -94,7 +94,7 @@
                 }
             </div>
             <div class="add-member">
-                <input class="input" type="email" placeholder="Párod e-mail címe" inputmode="email" autocapitalize="off"
+                <input class="input" type="email" placeholder="E-mail cím hozzáadása" inputmode="email" autocapitalize="off"
                        @bind="newMember" @bind:event="oninput" />
                 <button class="btn" disabled="@(busy || string.IsNullOrWhiteSpace(newMember))" @onclick="AddMember">Hozzáadás</button>
             </div>
