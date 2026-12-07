@@ -1,7 +1,7 @@
 // ZsebApp – közös adattár (Firebase Auth + Firestore).
 // Ebből készül a wwwroot/js/sync.bundle.js (npm run build). A .NET oldal a window.zseb.sync függvényeit hívja.
 //
-// Adatszerkezet:  households/{hid}                 { owner, memberEmails[], createdAt }
+// Adatszerkezet:  households/{hid}                 { owner, memberEmails[], readOnly[], createdAt }
 //                 households/{hid}/{kulcs}/{id}    { j: "<az elem JSON-ja>", by, at }
 // kulcs: todos | notes | expenses | bills | billtemplates | meters | settings (ez utóbbinál id = "main").
 //                 memberIndex/{email}              { hid } – ebből találja meg a belépő, melyik háztartás tagja.
@@ -391,6 +391,17 @@ z.sync = {
     setSmsSecret: async function (secret) {
         if (!S.hid) return 'invalid';
         try { await updateDoc(doc(S.db, 'households', S.hid), { smsSecret: secret || null }); return null; }
+        catch (e) { return errCode(e); }
+    },
+
+    // Jogosultság: a csak olvasási jogú tagok listája a háztartás dokumentumában (households/{hid}.readOnly),
+    // ezt a Firestore szabályok is ellenőrzik. Csak a tulajdonos írhatja; csak akkor ír, ha változott.
+    setReadOnly: async function (emails) {
+        if (!S.hid || !S.household) return 'invalid';
+        const list = Array.from(new Set((emails || []).map(e => String(e).trim().toLowerCase()).filter(e => e))).sort();
+        const cur = (S.household.readOnly || []).slice().sort();
+        if (JSON.stringify(list) === JSON.stringify(cur)) return null;
+        try { await updateDoc(doc(S.db, 'households', S.hid), { readOnly: list }); return null; }
         catch (e) { return errCode(e); }
     },
 

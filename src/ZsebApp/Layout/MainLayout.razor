@@ -122,6 +122,26 @@
         StateHasChanged();
     });
 
+    private string? lastReadOnlySent;
+
+    /// <summary>A tulajdonos telefonja a csak olvasási listát a háztartás dokumentumába is beírja (Firestore szabályok).</summary>
+    private void PushReadOnlyList()
+    {
+        if (!Sync.State.Connected || !Sync.State.IsOwner) return;
+        var list = (Data.Settings.MemberAccess ?? [])
+            .Where(m => m.ReadOnly && Sync.State.Members.Any(x => string.Equals(x, m.Email, StringComparison.OrdinalIgnoreCase)))
+            .Select(m => m.Email.Trim().ToLowerInvariant())
+            .Distinct().OrderBy(x => x).ToArray();
+        var key = string.Join(",", list);
+        if (key == lastReadOnlySent) return;
+        lastReadOnlySent = key;
+        _ = InvokeAsync(async () =>
+        {
+            var err = await Sync.SetReadOnlyAsync(list);
+            if (err is not null) lastReadOnlySent = null;   // később újrapróbálja (pl. még nem jött meg a háztartás)
+        });
+    }
+
     /// <summary>Újraszámolja a jogokat; ha a mostani oldal nem látható, az első láthatóra lép. Igaz, ha változott.</summary>
     private bool UpdateAccess()
     {
@@ -130,6 +150,7 @@
             || !next.HiddenTabs.OrderBy(x => x).SequenceEqual(Access.HiddenTabs.OrderBy(x => x));
         Access = next;
         Data.ReadOnly = next.ReadOnly;
+        PushReadOnlyList();
         var first = (currentPath ?? "").Split('?', '#')[0].Trim('/').Split('/')[0];
         if (first == "index.html") first = "";
         if (!Access.CanSeePath(first))

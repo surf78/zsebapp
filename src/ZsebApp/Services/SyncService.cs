@@ -224,6 +224,8 @@ public sealed class SyncService(IJSRuntime js, AppData data) : IDisposable
     public Task<string?> AddMemberAsync(string email) => Call("zseb.sync.addMember", email);
     public Task<string?> RemoveMemberAsync(string email) => Call("zseb.sync.removeMember", email);
     public Task<string?> SetSmsSecretAsync(string? secret) => Call("zseb.sync.setSmsSecret", secret);
+    /// <summary>A csak olvasási jogú tagok listája a háztartás dokumentumába (a Firestore szabályok ez alapján tiltják az írást).</summary>
+    public Task<string?> SetReadOnlyAsync(string[] emails) => Call("zseb.sync.setReadOnly", (object)emails);
     /// <summary>Próba: ugyanúgy küld be egy SMS-t, ahogy a Parancsok fogja (REST-en, kulccsal).</summary>
     public Task<string?> SendTestSmsAsync(string text) => Call("zseb.sync.sendTestSms", text);
     public Task FindHouseholdAsync() => js.InvokeVoidAsync("zseb.sync.findHousehold").AsTask();

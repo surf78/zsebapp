@@ -12,17 +12,25 @@ service cloud.firestore {
       return request.auth.token.email.lower();
     }
 
+    function household(hid) {
+      return get(/databases/$(database)/documents/households/$(hid)).data;
+    }
+
     function isMember(hid) {
-      return signedIn() &&
-        myEmail() in get(/databases/$(database)/documents/households/$(hid)).data.memberEmails;
+      return signedIn() && myEmail() in household(hid).memberEmails;
+    }
+
+    // Csak olvasási jog: a tulajdonos a ZsebApp Beállítások → Jogosultságok résznél állítja (households/{hid}.readOnly).
+    function canWrite(hid) {
+      return isMember(hid) && !(myEmail() in household(hid).get('readOnly', []));
     }
 
     // Tagsági index: memberIndex/{email} = { hid }. Mindenki csak a saját sorát olvashatja,
     // írni a háztartás tagjai tudják (amikor valakit hozzáadnak / eltávolítanak).
     match /memberIndex/{mail} {
       allow get: if signedIn() && mail == myEmail();
-      allow create, update: if isMember(request.resource.data.hid);
-      allow delete: if signedIn() && (mail == myEmail() || isMember(resource.data.hid));
+      allow create, update: if canWrite(request.resource.data.hid);
+      allow delete: if signedIn() && (mail == myEmail() || canWrite(resource.data.hid));
     }
 
     // A KRÉTA refresh token (kreta-sync): kliensről soha nem olvasható / írható.
@@ -35,14 +43,20 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.memberEmails == [myEmail()];
+      // A csak olvasási jogú tag nem módosíthatja; a readOnly listát csak a tulajdonos.
       allow update: if signedIn()
         && myEmail() in resource.data.memberEmails
+        && !(myEmail() in resource.data.get('readOnly', []))
         && myEmail() in request.resource.data.memberEmails
-        && request.resource.data.owner == resource.data.owner;
+        && request.resource.data.owner == resource.data.owner
+        && (request.resource.data.get('readOnly', []) == resource.data.get('readOnly', [])
+            || resource.data.owner == request.auth.uid);
       allow delete: if false;
 
       match /{coll}/{id} {
-        allow read, write: if isMember(hid)
+        allow read: if isMember(hid)
+          && coll in ['todos', 'notes', 'expenses', 'bills', 'billtemplates', 'meters', 'bank', 'settings'];
+        allow write: if canWrite(hid)
           && coll in ['todos', 'notes', 'expenses', 'bills', 'billtemplates', 'meters', 'bank', 'settings'];
       }
 
@@ -55,7 +69,8 @@ service cloud.firestore {
           && request.resource.data.secret is string
           && request.resource.data.secret.size() >= 16
           && request.resource.data.secret == get(/databases/$(database)/documents/households/$(hid)).data.smsSecret;
-        allow read, delete: if isMember(hid);
+        allow read: if isMember(hid);
+        allow delete: if canWrite(hid);
       }
 
       // Iskola (KRÉTA): a kreta-sync (GitHub Actions, service account – a szabályokat megkerüli) írja.
@@ -78,7 +93,8 @@ service cloud.firestore {
       // a tagok írják (state = requested), az Apps Script bejelentkezés nélkül, csak a kulcs ismeretében olvassa
       // és az állapotát frissíti (state, msg, done).
       match /ebreq/{rid} {
-        allow read, write: if isMember(hid);
+        allow read: if isMember(hid);
+        allow write: if canWrite(hid);
         allow get: if rid.size() >= 16
           && rid == get(/databases/$(database)/documents/households/$(hid)).data.smsSecret;
         allow update: if rid.size() >= 16
