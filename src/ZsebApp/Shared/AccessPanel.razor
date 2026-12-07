@@ -20,9 +20,9 @@
                 <div class="access-email">@email</div>
                 <div class="segmented" role="radiogroup" aria-label="@($"{email} jogai")">
                     <button type="button" role="radio" aria-checked="@(!a.ReadOnly ? "true" : "false")"
-                            class="seg @(!a.ReadOnly ? "selected" : null)" @onclick="() => SetReadOnly(email, false)">Írás és olvasás</button>
+                            class="seg @(!a.ReadOnly ? "selected" : null)" @onclick="() => AskReadOnly(email, false)">Írás és olvasás</button>
                     <button type="button" role="radio" aria-checked="@(a.ReadOnly ? "true" : "false")"
-                            class="seg @(a.ReadOnly ? "selected" : null)" @onclick="() => SetReadOnly(email, true)">Csak olvasás</button>
+                            class="seg @(a.ReadOnly ? "selected" : null)" @onclick="() => AskReadOnly(email, true)">Csak olvasás</button>
                 </div>
                 <div class="access-tabs">
                     <span class="access-tabs-label">Látható felületek</span>
@@ -30,14 +30,28 @@
                     {
                         var on = !a.HiddenTabs.Contains(t.Key);
                         <label class="check-row" @key="@(t.Key + gen)">
-                            <input type="checkbox" checked="@on" @onchange="e => SetTab(email, t.Key, e.Value is true)" />
+                            <input type="checkbox" checked="@on" @onchange="e => AskTab(email, t.Key, t.Label, e.Value is true)" />
                             <span>@t.Label</span>
                         </label>
                     }
                 </div>
+                @if (pending is not null && pending.Email == email)
+                {
+                    <div class="access-confirm">
+                        <p>Biztosan módosítod? <strong>@pending.Text</strong></p>
+                        <div class="btn-row">
+                            <button type="button" class="btn" @onclick="CancelPending">Mégse</button>
+                            <button type="button" class="btn primary" @onclick="ConfirmPending">Igen, módosítom</button>
+                        </div>
+                    </div>
+                }
                 @if (error is not null && errorFor == email)
                 {
                     <p class="error">@error</p>
+                }
+                @if (savedFor == email)
+                {
+                    <p class="form-note ok">Mentve. A tag telefonján pár másodpercen belül életbe lép, ha nyitva van az app és van internet – egyébként a következő megnyitáskor.</p>
                 }
             </section>
         }
@@ -49,6 +63,43 @@
     private string? error;
     private string? errorFor;
     private int gen;
+    private string? savedFor;
+
+    /// <summary>Megerősítésre váró módosítás.</summary>
+    private sealed record Pending(string Email, string Text, Func<Task> Apply);
+    private Pending? pending;
+
+    private void AskReadOnly(string email, bool readOnly)
+    {
+        if (Get(email).ReadOnly == readOnly) return;
+        savedFor = null;
+        error = null;
+        pending = new Pending(email, $"{email} → {(readOnly ? "Csak olvasás" : "Írás és olvasás")}", () => SetReadOnly(email, readOnly));
+    }
+
+    private void AskTab(string email, string key, string label, bool visible)
+    {
+        savedFor = null;
+        error = null;
+        pending = new Pending(email, $"{email} → {label}: {(visible ? "látható" : "rejtett")}", () => SetTab(email, key, visible));
+        gen++;   // a pipa a megerősítésig a régi állapotot mutatja
+    }
+
+    private void CancelPending()
+    {
+        pending = null;
+        gen++;
+    }
+
+    private async Task ConfirmPending()
+    {
+        if (pending is null) return;
+        var p = pending;
+        pending = null;
+        await p.Apply();
+        gen++;
+        if (error is null) savedFor = p.Email;
+    }
 
     protected override void OnInitialized()
     {

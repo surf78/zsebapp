@@ -1320,3 +1320,6 @@ a.action { text-decoration: none; }
 .app.readonly .editor-title,
 .app.readonly .editor-body { pointer-events: none; }
 .access-card .seg.selected { background: var(--ocean); color: #fff; box-shadow: var(--ocean-shadow); }
+.access-confirm { padding: 10px 12px; border-radius: 12px; background: rgba(230, 150, 0, 0.14); }
+.access-confirm p { margin: 0 0 8px; font-size: 14px; }
+.access-confirm .btn-row { margin: 0; }
