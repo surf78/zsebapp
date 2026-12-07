@@ -101,12 +101,26 @@
         }
         else
         {
-            @foreach (var day in items.GroupBy(e => e.Date).OrderByDescending(g => g.Key))
+            var days = items.GroupBy(e => e.Date).OrderByDescending(g => g.Key).ToList();
+            var allOpen = days.All(d => openDays.Contains(d.Key));
+            <div class="day-tools">
+                <span class="muted">@days.Count nap · koppints egy napra a tételeihez</span>
+                <button type="button" class="link-btn" @onclick="() => SetAll(days.Select(d => d.Key), !allOpen)">
+                    @(allOpen ? "Mind összecsuk" : "Mind kinyit")
+                </button>
+            </div>
+            @foreach (var day in days)
             {
-                <p class="section-label">
-                    <span>@Fmt.DayHeader(day.Key)</span>
-                    <span>@Fmt.Ft(day.Sum(e => (long)e.Amount))</span>
-                </p>
+                var isOpen = openDays.Contains(day.Key);
+                <button type="button" class="section-label day-head @(isOpen ? "open" : null)" aria-expanded="@(isOpen ? "true" : "false")"
+                        @onclick="() => ToggleDay(day.Key)" @key="day.Key">
+                    <span>@Fmt.DayHeader(day.Key) <span class="day-count">· @day.Count() tétel</span></span>
+                    <span class="day-sum">@Fmt.Ft(day.Sum(e => (long)e.Amount)) <Icon Name="chevron-down" Size="16" Class="@(isOpen ? "rotate-180" : null)" /></span>
+                </button>
+                @if (!isOpen)
+                {
+                    continue;
+                }
                 <ul class="card list">
                     @foreach (var e in day)
                     {
@@ -142,6 +156,20 @@
     private DateOnly date = DateOnly.FromDateTime(DateTime.Now);
     private string description = "";
     private string? error;
+
+    /// <summary>A kinyitott napok. Alapból csak a mai nap van nyitva (az aktuális hónapban).</summary>
+    private readonly HashSet<DateOnly> openDays = [DateOnly.FromDateTime(DateTime.Now)];
+
+    private void ToggleDay(DateOnly d)
+    {
+        if (!openDays.Remove(d)) openDays.Add(d);
+    }
+
+    private void SetAll(IEnumerable<DateOnly> days, bool open)
+    {
+        foreach (var d in days)
+            if (open) openDays.Add(d); else openDays.Remove(d);
+    }
 
     private List<Expense> MonthItems =>
         Data.Expenses.Where(e => e.Date.Year == year && e.Date.Month == month).ToList();
@@ -189,6 +217,7 @@
         // Ugrás a rögzített tétel hónapjára, űrlap alaphelyzetbe.
         year = date.Year;
         month = date.Month;
+        openDays.Add(date);
         amountText = "";
         description = "";
         error = null;

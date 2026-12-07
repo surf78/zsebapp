@@ -1326,3 +1326,11 @@ a.action { text-decoration: none; }
 .access-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .access-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .access-summary { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+/* Kiadások: naponként összecsukható lista (alapból csak a mai nap nyitva) */
+.day-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 14px 4px 0; font-size: 13px; }
+button.day-head { width: 100%; border: 0; color: inherit; font-family: inherit; cursor: pointer; align-items: center; text-align: left; }
+button.day-head:active { opacity: 0.7; }
+.day-head .day-count { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--muted); }
+.day-head .day-sum { display: inline-flex; align-items: center; gap: 6px; }
+.day-head.open { background: var(--glass); }
