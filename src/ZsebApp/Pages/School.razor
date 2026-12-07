@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject SyncService Sync
 @inject IJSRuntime JS
+@inject AppData Data
 
 <PageTitle>Iskola – ZsebApp</PageTitle>
 
@@ -49,6 +50,30 @@
             <Icon Name="pin" Size="20" />
             <span>Izabella helye (Google Maps)</span>
         </button>
+        @if (editingLink)
+        {
+            <form class="card form school-link-form" @onsubmit="SaveLink">
+                <label class="field">
+                    <span>Helymegosztási link (Izabella Google Maps-éből)</span>
+                    <input class="input" type="url" inputmode="url" autocapitalize="off" placeholder="https://maps.app.goo.gl/…" @bind="linkText" @bind:event="oninput" />
+                </label>
+                @if (linkError is not null)
+                {
+                    <p class="error">@linkError</p>
+                }
+                <div class="btn-row">
+                    <button type="button" class="btn" @onclick="() => editingLink = false">Mégse</button>
+                    <button type="submit" class="btn primary">Mentés</button>
+                </div>
+                <p class="form-note">Üresen mentve a gomb a Google Maps appot nyitja meg.</p>
+            </form>
+        }
+        else if (!Data.ReadOnly)
+        {
+            <button type="button" class="link-btn school-link-edit" @onclick="StartEditLink">
+                @(string.IsNullOrWhiteSpace(Data.Settings.LocationLink) ? "Helymegosztási link megadása" : "Helymegosztási link módosítása")
+            </button>
+        }
 
         <div class="segmented school-tabs" role="tablist">
             <button type="button" role="tab" class="seg @(tab == "hazi" ? "selected" : null)" aria-selected="@(tab == "hazi" ? "true" : "false")" @onclick="@(() => tab = "hazi")">
@@ -163,6 +188,8 @@
         if (NewHazi == 0 && NewJegy > 0) tab = "jegyek";
     }
 
+    protected override Task OnInitializedAsync() => Data.EnsureLoadedAsync();
+
     private void OnChanged() => InvokeAsync(StateHasChanged);
 
     public void Dispose()
@@ -192,7 +219,39 @@
     private static DateTime Min(DateTime a, DateTime b) => a < b ? a : b;
 
     /// <summary>A Google Maps appot nyitja meg: ott a helymegosztásnál látszik, merre van (a Google ezt nem engedi beágyazni).</summary>
-    private async Task OpenMaps() => await JS.InvokeVoidAsync("zseb.openGoogleMaps");
+    /// <summary>Ha van megadott helymegosztási link, azt nyitja meg (rögtön Izabella helye), különben a Google Maps appot.</summary>
+    private async Task OpenMaps()
+    {
+        var link = Data.Settings.LocationLink;
+        if (!string.IsNullOrWhiteSpace(link)) await JS.InvokeVoidAsync("zseb.openUrl", link);
+        else await JS.InvokeVoidAsync("zseb.openGoogleMaps");
+    }
+
+    private bool editingLink;
+    private string linkText = "";
+    private string? linkError;
+
+    private void StartEditLink()
+    {
+        linkText = Data.Settings.LocationLink ?? "";
+        linkError = null;
+        editingLink = true;
+    }
+
+    private async Task SaveLink()
+    {
+        var t = linkText.Trim();
+        if (t.Length > 0 && !(t.StartsWith("https://maps.app.goo.gl/") || t.StartsWith("https://goo.gl/maps/")
+            || t.StartsWith("https://www.google.com/maps") || t.StartsWith("https://maps.google.")))
+        {
+            linkError = "Google Maps link kell (https://maps.app.goo.gl/… kezdetű).";
+            return;
+        }
+        await Data.EnsureLoadedAsync();
+        Data.Settings.LocationLink = t.Length == 0 ? null : t;
+        await Data.SaveSettingsAsync();
+        editingLink = false;
+    }
 
     private static DateOnly? DueDay(IskolaHazi h) =>
         DateOnly.TryParseExact(h.HataridoNap, "yyyy-MM-dd", out var d) ? d

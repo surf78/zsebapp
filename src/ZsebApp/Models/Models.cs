@@ -201,6 +201,9 @@ public sealed class AppSettings
     public long? BankBalance { get; set; }
     public DateTime? BankBalanceAt { get; set; }
 
+    /// <summary>Izabella Google Maps helymegosztási linkje (Iskola → „Izabella helye” gomb). Csak a közös tárban van, a repóban nem.</summary>
+    public string? LocationLink { get; set; }
+
     /// <summary>Határidők / emlékeztetők (Határidők fül). Régi beállításokban nincs – üres lista.</summary>
     public List<Reminder> Reminders { get; set; } = [];
 

@@ -1,5 +1,10 @@
 // Kis JavaScript-segédek, amelyeket a C# kód JS interopon keresztül hív.
 window.zseb = {
+    // Link megnyitása (pl. a Google Maps helymegosztási linkje – az iPhone a Maps appban nyitja meg).
+    openUrl: function (url) {
+        if (typeof url === 'string' && url.indexOf('https://') === 0) window.location.href = url;
+    },
+
     // A Google Maps app megnyitása (pl. a helymegosztáshoz); ha nincs telepítve, a webes Google Maps.
     openGoogleMaps: function () {
         let left = false;
