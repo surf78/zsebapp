@@ -1323,3 +1323,6 @@ a.action { text-decoration: none; }
 .access-confirm { padding: 10px 12px; border-radius: 12px; background: rgba(230, 150, 0, 0.14); }
 .access-confirm p { margin: 0 0 8px; font-size: 14px; }
 .access-confirm .btn-row { margin: 0; }
+.access-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.access-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.access-summary { font-size: 13px; color: var(--muted); font-weight: 600; }

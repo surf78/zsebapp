@@ -16,8 +16,17 @@
         @foreach (var email in others)
         {
             var a = Get(email);
+            var isOpen = open.Contains(email);
             <section class="card access-card" @key="email">
-                <div class="access-email">@email</div>
+                <button type="button" class="access-head" aria-expanded="@(isOpen ? "true" : "false")" @onclick="() => Toggle(email)">
+                    <span class="access-head-text">
+                        <span class="access-email">@email</span>
+                        <span class="access-summary">@(a.ReadOnly ? "Csak olvasás" : "Írás és olvasás") · @(AppTabs.Hideable.Count(t => !a.HiddenTabs.Contains(t.Key))) / @AppTabs.Hideable.Count felület látható</span>
+                    </span>
+                    <Icon Name="chevron-down" Size="20" Class="@(isOpen ? "rotate-180" : null)" />
+                </button>
+                @if (isOpen)
+                {
                 <div class="segmented" role="radiogroup" aria-label="@($"{email} jogai")">
                     <button type="button" role="radio" aria-checked="@(!a.ReadOnly ? "true" : "false")"
                             class="seg @(!a.ReadOnly ? "selected" : null)" @onclick="() => AskReadOnly(email, false)">Írás és olvasás</button>
@@ -53,6 +62,7 @@
                 {
                     <p class="form-note ok">Mentve. A tag telefonján pár másodpercen belül életbe lép, ha nyitva van az app és van internet – egyébként a következő megnyitáskor.</p>
                 }
+                }
             </section>
         }
         <p class="hint">A Beállításokat csak te látod. A „Csak olvasás” a felületen és a felhőben (Firestore szabályok) is tiltja a módosítást.</p>
@@ -64,6 +74,16 @@
     private string? errorFor;
     private int gen;
     private string? savedFor;
+
+    /// <summary>A kinyitott tagok (alapból mind össze van csukva).</summary>
+    private readonly HashSet<string> open = new(StringComparer.OrdinalIgnoreCase);
+
+    private void Toggle(string email)
+    {
+        if (!open.Remove(email)) open.Add(email);
+        if (pending?.Email == email) pending = null;
+        if (savedFor == email) savedFor = null;
+    }
 
     /// <summary>Megerősítésre váró módosítás.</summary>
     private sealed record Pending(string Email, string Text, Func<Task> Apply);
