@@ -58,6 +58,10 @@
             <NavLink class="tab" href="@t" Match="@(t == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" @key="t">
                 <Icon Name="@TabIcon(t)" />
                 <span>@TabLabel(t)</span>
+                @if (t == "hataridok" && DueSoonCount > 0)
+                {
+                    <span class="tab-badge" aria-label="@($"{DueSoonCount} közelgő vagy lejárt határidő")">@DueSoonCount</span>
+                }
             </NavLink>
         }
     </nav>
@@ -65,7 +69,7 @@
 
 @code {
     /// <summary>A fülek sorrendje (húzásos lapozáshoz).</summary>
-    private static readonly string[] Tabs = ["", "jegyzetek", "kiadasok", "szamlak", "iskola", "beallitasok"];
+    private static readonly string[] Tabs = ["", "hataridok", "kiadasok", "szamlak", "iskola", "beallitasok"];
 
     private string? currentPath;
     private string? animClass;
@@ -91,16 +95,26 @@
     /// <summary>A lebegő mikrofon: a Teendők oldalon saját gomb van; csak olvasásnál és rejtett Teendőknél nincs.</summary>
     private bool ShowFab => !IsTodosPage && !Access.ReadOnly && Access.CanSeePath("");
 
+    /// <summary>Lejárt vagy 3 napon belül esedékes határidők száma (a Határidők fülön jelvény).</summary>
+    private int DueSoonCount
+    {
+        get
+        {
+            var limit = DateOnly.FromDateTime(DateTime.Today).AddDays(3);
+            return (Data.Settings.Reminders ?? []).Count(r => !r.Done && r.Due <= limit);
+        }
+    }
+
     private IEnumerable<string> VisibleTabs => Tabs.Where(Access.CanSeePath);
 
     private static string TabIcon(string t) => t switch
     {
-        "" => "list", "jegyzetek" => "note", "kiadasok" => "wallet", "szamlak" => "receipt", "iskola" => "school", _ => "gear",
+        "" => "list", "hataridok" => "bell", "kiadasok" => "wallet", "szamlak" => "receipt", "iskola" => "school", _ => "gear",
     };
 
     private static string TabLabel(string t) => t switch
     {
-        "" => "Teendők", "jegyzetek" => "Jegyzetek", "kiadasok" => "Kiadások", "szamlak" => "Számlák", "iskola" => "Iskola", _ => "Beállítások",
+        "" => "Teendők", "hataridok" => "Határidők", "kiadasok" => "Kiadások", "szamlak" => "Számlák", "iskola" => "Iskola", _ => "Beállítások",
     };
 
     protected override void OnInitialized()
@@ -113,7 +127,8 @@
 
     private void OnAccessMaybeChanged() => InvokeAsync(() =>
     {
-        if (UpdateAccess()) StateHasChanged();
+        UpdateAccess();
+        StateHasChanged();   // a Határidők jelvénye is frissüljön
     });
 
     private void OnWriteBlocked() => InvokeAsync(() =>

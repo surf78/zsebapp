@@ -394,6 +394,18 @@ z.sync = {
         catch (e) { return errCode(e); }
     },
 
+    // Határidők: a közelgő határidők másolata (households/{hid}/remind/{smsSecret}) – ebből küld e-mailt
+    // a Google Apps Script a lejárat előtt 3 nappal (a kulcs ismeretében, bejelentkezés nélkül olvassa).
+    setReminders: async function (json) {
+        const h = S.household;
+        if (!S.hid || !h || !h.smsSecret) return 'no-secret';
+        try {
+            await setDoc(doc(S.db, 'households', S.hid, 'remind', h.smsSecret),
+                { items: String(json || '[]'), at: new Date().toISOString(), by: email() });
+            return null;
+        } catch (e) { return errCode(e); }
+    },
+
     // Jogosultság: a csak olvasási jogú tagok listája a háztartás dokumentumában (households/{hid}.readOnly),
     // ezt a Firestore szabályok is ellenőrzik. Csak a tulajdonos írhatja; csak akkor ír, ha változott.
     setReadOnly: async function (emails) {

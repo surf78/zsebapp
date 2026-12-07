@@ -129,6 +129,8 @@ function csakGomb() {
 function keresFigyeles() {
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('INBOX_URL') || !props.getProperty('SECRET')) return;
+  // Határidő-emlékeztetők (ZsebApp → Határidők): óránként egyszer megnézzük, nem kell-e e-mailt küldeni.
+  try { hataridoOrankent_(); } catch (e) { }
   let url;
   try {
     url = keresUrl_();
@@ -647,4 +649,58 @@ function oldal_(uzenet) {
     }
   </script>
   </body></html>`;
+}
+
+// ---------------------------------------------------------------- határidő-emlékeztetők (e-mail)
+
+/**
+ * A ZsebApp Határidők fülének közelgő tételei a households/{hid}/remind/{titkos kulcs} dokumentumban vannak
+ * (items = JSON: [{id, t = megnevezés, d = határidő "yyyy-MM-dd", n = megjegyzés}]).
+ * Amelyik határidő 3 napon belül van (vagy ma jár le), arról egyszer e-mailt küldünk a szkript tulajdonosának.
+ * A keresFigyeles (percenként fut) óránként egyszer hívja, 7 és 21 óra között.
+ */
+function hataridoOrankent_() {
+  const props = PropertiesService.getScriptProperties();
+  const now = new Date();
+  const h = now.getHours();
+  if (h < 7 || h >= 21) return;
+  const kulcs = napStr_(now) + ' ' + h;
+  if (props.getProperty('REM_HOUR') === kulcs) return;
+  props.setProperty('REM_HOUR', kulcs);
+  hataridoEllenorzes();
+}
+
+/** Kézzel is futtatható (Futtatás): elküldi a még ki nem küldött, 3 napon belüli határidőkről az e-mailt. */
+function hataridoEllenorzes() {
+  const props = PropertiesService.getScriptProperties();
+  const url = props.getProperty('INBOX_URL').replace('/smsinbox?', '/remind/' + encodeURIComponent(props.getProperty('SECRET')) + '?');
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return 'Nincs határidő-lista (' + res.getResponseCode() + ') – nyisd meg egyszer a ZsebApp Határidők fülét.';
+  const f = JSON.parse(res.getContentText()).fields || {};
+  const items = JSON.parse((f.items && f.items.stringValue) || '[]');
+
+  const ma = napStr_(new Date());
+  const napok = d => Math.round((new Date(d + 'T12:00:00') - new Date(ma + 'T12:00:00')) / 86400000);
+  let sent = {};
+  try { sent = JSON.parse(props.getProperty('REM_SENT') || '{}'); } catch (e) { }
+  // A régi (30 napnál régebbi határidejű) jelöléseket eldobjuk.
+  Object.keys(sent).forEach(k => { if (napok(k.split('|')[1]) < -30) delete sent[k]; });
+
+  const kuldendo = items.filter(x => x && x.d && napok(x.d) >= 0 && napok(x.d) <= 3 && !sent[x.id + '|' + x.d]);
+  if (kuldendo.length) {
+    const sor = x => {
+      const n = napok(x.d);
+      const mikor = n === 0 ? 'MA jár le' : n === 1 ? 'holnap jár le' : n + ' nap múlva jár le';
+      return '• ' + x.t + ' – ' + mikor + ' (' + x.d.replace(/-/g, '. ') + '.)' + (x.n ? '\n  ' + x.n : '');
+    };
+    const subject = kuldendo.length === 1
+      ? 'ZsebApp határidő: ' + kuldendo[0].t + ' (' + (napok(kuldendo[0].d) === 0 ? 'ma' : napok(kuldendo[0].d) === 1 ? 'holnap' : napok(kuldendo[0].d) + ' nap múlva') + ')'
+      : 'ZsebApp: ' + kuldendo.length + ' közelgő határidő';
+    const body = 'Közelgő határidők a ZsebAppban:\n\n' + kuldendo.map(sor).join('\n') +
+      '\n\nHa elintézted, a ZsebApp Határidők fülén jelöld „Kész”-nek.';
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, body);
+    kuldendo.forEach(x => { sent[x.id + '|' + x.d] = 1; });
+  }
+  props.setProperty('REM_SENT', JSON.stringify(sent));
+  return kuldendo.length ? kuldendo.length + ' határidőről e-mail elküldve.' : 'Nincs új, 3 napon belüli határidő.';
 }

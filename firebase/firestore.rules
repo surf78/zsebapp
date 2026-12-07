@@ -89,6 +89,14 @@ service cloud.firestore {
         allow read: if isMember(hid);
       }
 
+      // Határidők: a közelgő határidők másolata a Google Apps Scriptnek (e-mail a lejárat előtt 3 nappal).
+      // A tagok írják, a szkript bejelentkezés nélkül, csak a titkos kulcs ismeretében olvashatja.
+      match /remind/{rid} {
+        allow read: if isMember(hid);
+        allow write: if canWrite(hid);
+        allow get: if rid.size() >= 16 && rid == household(hid).smsSecret;
+      }
+
       // „Lekérés most” gomb (Enable Banking, Google Apps Script). A dokumentum azonosítója = a háztartás titkos kulcsa:
       // a tagok írják (state = requested), az Apps Script bejelentkezés nélkül, csak a kulcs ismeretében olvassa
       // és az állapotát frissíti (state, msg, done).

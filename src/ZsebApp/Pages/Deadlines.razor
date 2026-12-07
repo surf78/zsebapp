@@ -1,0 +1,264 @@
+@page "/hataridok"
+@inherits DataPage
+@inject SyncService Sync
+
+<PageTitle>Határidők – ZsebApp</PageTitle>
+
+<header class="topbar">
+    <h1>Határidők</h1>
+    <button class="icon-btn primary" @onclick="ToggleNew" aria-label="Új határidő" aria-expanded="@(editorOpen && editing is null ? "true" : "false")">
+        <Icon Name="plus" Class="@(editorOpen && editing is null ? "rotate-45" : null)" />
+    </button>
+</header>
+
+<div class="page">
+    @if (loaded)
+    {
+        @if (editorOpen && editing is null)
+        {
+            @EditorForm
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var active = Data.Settings.Reminders.Where(r => !r.Done).OrderBy(r => r.Due).ThenBy(r => r.Title).ToList();
+        var done = Data.Settings.Reminders.Where(r => r.Done).OrderByDescending(r => r.Due).ToList();
+
+        @if (active.Count == 0 && !editorOpen)
+        {
+            <EmptyState IconName="bell" Title="Nincs határidő" Text="A + gombbal vehetsz fel újat, pl. számla befizetés, mérőóra diktálás. Lejárat előtt 3 nappal figyelmeztet, és e-mailt is kapsz." />
+        }
+        else if (active.Count > 0)
+        {
+            <ul class="card list">
+                @foreach (var r in active)
+                {
+                    var days = r.Due.DayNumber - today.DayNumber;
+                    var state = days < 0 ? "overdue" : days <= 3 ? "due-soon" : null;
+                    <li class="row deadline-row @state" @key="r.Id">
+                        <div class="row-main tappable-area" @onclick="() => Edit(r)">
+                            <div class="bill-name">@r.Title</div>
+                            <div class="row-sub">
+                                <span class="@state">@DueText(r.Due, days)</span>
+                                @if (r.Repeat != ReminderRepeat.None)
+                                {
+                                    <span>· @ReminderRepeat.Label(r.Repeat).ToLowerInvariant()</span>
+                                }
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(r.Note))
+                            {
+                                <div class="row-sub">@r.Note</div>
+                            }
+                        </div>
+                        <button type="button" class="status-pill @(days <= 3 ? "unpaid" : "paid")" @onclick="() => MarkDone(r)"
+                                aria-label="@($"{r.Title} – kész")">Kész</button>
+                    </li>
+                    @if (editorOpen && editing == r)
+                    {
+                        <li class="bill-inline-editor" @key="@("ed|" + r.Id)">@EditorForm</li>
+                    }
+                }
+            </ul>
+        }
+
+        @if (done.Count > 0)
+        {
+            <button type="button" class="filter-toggle" @onclick="() => showDone = !showDone" aria-expanded="@(showDone ? "true" : "false")">
+                <Icon Name="check" Size="18" />
+                <span class="filter-summary">Elintézve (@done.Count)</span>
+                <Icon Name="chevron-down" Size="18" Class="@(showDone ? "rotate-180" : null)" />
+            </button>
+            @if (showDone)
+            {
+                <ul class="card list">
+                    @foreach (var r in done)
+                    {
+                        <li class="row done-row" @key="r.Id">
+                            <div class="row-main">
+                                <div class="bill-name">@r.Title</div>
+                                <div class="row-sub">@Fmt.TinyDate(r.Due)</div>
+                            </div>
+                            <button type="button" class="link-btn" @onclick="() => Undo(r)">Vissza</button>
+                            <button class="icon-btn ghost danger" @onclick="() => Delete(r)" aria-label="Törlés">
+                                <Icon Name="trash" Size="20" />
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+
+        <p class="hint">A lejárt határidő piros, a 3 napon belüli narancs, és ilyenkor e-mailt is kapsz (a banki Google Apps Script küldi). Ismétlődőnél a „Kész” a következő határidőre lép.</p>
+    }
+</div>
+
+@code {
+    private bool loaded;
+    private bool editorOpen;
+    private bool showDone;
+    private Reminder? editing;
+
+    private string fTitle = "";
+    private DateOnly? fDue;
+    private string fRepeat = ReminderRepeat.None;
+    private string fNote = "";
+    private string? fError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Data.EnsureLoadedAsync();
+        loaded = true;
+        _ = MirrorAsync();
+    }
+
+    private static string DueText(DateOnly due, int days) => days switch
+    {
+        < 0 => $"lejárt: {Fmt.TinyDate(due)} ({-days} napja)",
+        0 => $"ma: {Fmt.TinyDate(due)}",
+        1 => $"holnap: {Fmt.TinyDate(due)}",
+        <= 3 => $"{days} nap múlva: {Fmt.TinyDate(due)}",
+        _ => $"határidő: {Fmt.TinyDate(due)}",
+    };
+
+    private RenderFragment EditorForm =>
+        @<form class="card form" @onsubmit="Save">
+            <p class="form-title">@(editing is null ? "Új határidő" : "Határidő szerkesztése")</p>
+            <label class="field">
+                <span>Megnevezés</span>
+                <input class="input" placeholder="pl. Mérőóra diktálás, Gázszámla befizetés" maxlength="80" @bind="fTitle" @bind:event="oninput" />
+            </label>
+            <label class="field">
+                <span>Határidő</span>
+                <input class="input date-input" type="date" @bind="fDue" @bind:format="yyyy-MM-dd" />
+            </label>
+            <div class="field">
+                <span>Ismétlődés</span>
+                <div class="segmented repeat-seg" role="radiogroup" aria-label="Ismétlődés">
+                    @foreach (var (key, label) in ReminderRepeat.All)
+                    {
+                        <button type="button" role="radio" aria-checked="@(fRepeat == key ? "true" : "false")"
+                                class="seg @(fRepeat == key ? "selected" : null)" @onclick="() => fRepeat = key">@label</button>
+                    }
+                </div>
+            </div>
+            <label class="field">
+                <span>Megjegyzés (nem kötelező)</span>
+                <input class="input" placeholder="pl. ügyfélszám, honlap" maxlength="120" @bind="fNote" @bind:event="oninput" />
+            </label>
+            @if (fError is not null)
+            {
+                <p class="error">@fError</p>
+            }
+            <button type="submit" class="btn primary block">Mentés</button>
+            <div class="btn-row">
+                @if (editing is not null)
+                {
+                    <button type="button" class="btn danger" @onclick="() => Delete(editing!)">Törlés</button>
+                }
+                <button type="button" class="btn" @onclick="Close">Mégse</button>
+            </div>
+        </form>;
+
+    private void Reset()
+    {
+        editing = null;
+        fTitle = "";
+        fDue = null;
+        fRepeat = ReminderRepeat.None;
+        fNote = "";
+        fError = null;
+    }
+
+    private void ToggleNew()
+    {
+        var wasNew = editorOpen && editing is null;
+        Reset();
+        editorOpen = !wasNew;
+    }
+
+    private void Close()
+    {
+        editorOpen = false;
+        Reset();
+    }
+
+    private void Edit(Reminder r)
+    {
+        if (editorOpen && editing == r) { Close(); return; }
+        Reset();
+        editing = r;
+        fTitle = r.Title;
+        fDue = r.Due;
+        fRepeat = r.Repeat;
+        fNote = r.Note;
+        editorOpen = true;
+    }
+
+    private async Task Save()
+    {
+        var title = fTitle.Trim();
+        if (title.Length == 0) { fError = "Add meg a megnevezést."; return; }
+        if (fDue is not { } due) { fError = "Add meg a határidőt."; return; }
+
+        var r = editing ?? new Reminder();
+        r.Title = title;
+        r.Due = due;
+        r.Repeat = fRepeat;
+        r.AnchorDay = fRepeat is ReminderRepeat.Monthly or ReminderRepeat.Yearly ? due.Day : null;
+        r.Note = fNote.Trim();
+        r.Done = false;
+        if (editing is null) Data.Settings.Reminders.Add(r);
+        await SaveAsync();
+        Close();
+    }
+
+    /// <summary>Kész: ismétlődőnél a következő határidőre lép, egyszerinél az „Elintézve” közé kerül.</summary>
+    private async Task MarkDone(Reminder r)
+    {
+        if (ReminderRepeat.Next(r) is { } next) r.Due = next;
+        else r.Done = true;
+        if (editing == r) Close();
+        await SaveAsync();
+    }
+
+    private async Task Undo(Reminder r)
+    {
+        r.Done = false;
+        await SaveAsync();
+    }
+
+    private async Task Delete(Reminder r)
+    {
+        Data.Settings.Reminders.Remove(r);
+        if (editing == r) Close();
+        await SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        await Data.SaveSettingsAsync();
+        await MirrorAsync();
+    }
+
+    /// <summary>A közelgő határidők másolata a Google Apps Scriptnek (e-mail 3 nappal a lejárat előtt).</summary>
+    private async Task MirrorAsync()
+    {
+        if (!Sync.State.Connected || Data.ReadOnly) return;
+        try
+        {
+            var items = Data.Settings.Reminders.Where(r => !r.Done)
+                .Select(r => new Dictionary<string, string>
+                {
+                    ["id"] = r.Id.ToString("N"),
+                    ["t"] = r.Title,
+                    ["d"] = r.Due.ToString("yyyy-MM-dd"),
+                    ["n"] = r.Note,
+                }).ToList();
+            var json = System.Text.Json.JsonSerializer.Serialize(items, AppJsonContext.Default.ListDictionaryStringString);
+            await Sync.SetRemindersAsync(json);
+        }
+        catch
+        {
+            // Nem kritikus: az e-mail ilyenkor elmarad, az app jelzése működik.
+        }
+    }
+}

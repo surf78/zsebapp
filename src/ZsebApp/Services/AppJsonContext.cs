@@ -22,6 +22,7 @@ namespace ZsebApp.Services;
 [JsonSerializable(typeof(List<BankEntry>))]
 [JsonSerializable(typeof(BankEntry))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(List<Dictionary<string, string>>))]
 [JsonSerializable(typeof(SyncState))]
 [JsonSerializable(typeof(IskolaData))]
 public sealed partial class AppJsonContext : JsonSerializerContext;

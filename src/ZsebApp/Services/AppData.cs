@@ -58,6 +58,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         Settings.BankAliases ??= [];
         Settings.MeterDeadlines ??= [];
         Settings.MemberAccess ??= [];
+        Settings.Reminders ??= [];
         await store.RemoveAsync(CurrentTodoGroupKey);   // régi verzióból maradt
 
         // Fix tételek: első indításkor (vagy teljes törlés után) az alapértelmezett lista.
@@ -78,6 +79,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             await SaveBillsAsync();
             await SaveMetersAsync();
             if (settingsDirty) { settingsDirty = false; await SaveSettingsAsync(); }
+            if (notesDirty) { notesDirty = false; await SaveNotesAsync(); }
         }
     }
 
@@ -106,6 +108,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
     private static readonly string[] RemovedMeters = ["Áram – Lakás", "Villany – Lakás"];
 
     private bool settingsDirty;
+    private bool notesDirty;
 
     private static bool IsRemovedGroup(string? g) =>
         g is not null && RemovedGroups.Any(r => string.Equals(g.Trim(), r, StringComparison.OrdinalIgnoreCase));
@@ -115,7 +118,8 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         || MeterRenames.Any(r => Meters.Any(m => m.Meter == r.Old))
         || BillTemplates.Any(t => IsRemovedGroup(t.Group)) || Bills.Any(b => IsRemovedGroup(b.Group))
         || Meters.Any(m => RemovedMeters.Contains(m.Meter))
-        || (Settings.MeterDeadlines ?? []).Any(d => RemovedMeters.Contains(d.Meter));
+        || (Settings.MeterDeadlines ?? []).Any(d => RemovedMeters.Contains(d.Meter))
+        || Notes.Count > 0;
 
     /// <summary>A régi csoportneveket átírja az újra. Igaz, ha változott valami.</summary>
     private bool MigrateGroupNames()
@@ -128,6 +132,8 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         }
         foreach (var (oldName, newName) in MeterRenames)
             foreach (var m in Meters.Where(m => m.Meter == oldName)) { m.Meter = newName; changed = true; }
+        // A Jegyzetek fül megszűnt (2026-12, a Határidők lett a helyén): a jegyzetek törlődnek.
+        if (Notes.Count > 0) { Notes.Clear(); changed = true; notesDirty = true; }
         // Megszűnt csoport / mérő: a fix tételek, a számlák és a leolvasások törlése.
         changed |= BillTemplates.RemoveAll(t => IsRemovedGroup(t.Group)) > 0;
         changed |= Bills.RemoveAll(b => IsRemovedGroup(b.Group)) > 0;
@@ -150,6 +156,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         await SaveBillsAsync();
         await SaveMetersAsync();
         if (settingsDirty) { settingsDirty = false; await SaveSettingsAsync(); }
+        if (notesDirty) { notesDirty = false; await SaveNotesAsync(); }
         Changed?.Invoke();
     }
 
@@ -238,7 +245,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             _ => json,
         };
         if (syncName == "todos") TodosChanged?.Invoke();
-        if (syncName is "bills" or "billtemplates" or "meters" or "settings" && NeedsGroupMigration()) _ = MigrateGroupNamesLaterAsync();
+        if (syncName is "bills" or "billtemplates" or "meters" or "settings" or "notes" && NeedsGroupMigration()) _ = MigrateGroupNamesLaterAsync();
         Changed?.Invoke();
         return result;
     }
@@ -282,6 +289,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             incoming.BankAliases ??= [];
             incoming.MeterDeadlines ??= [];
             incoming.MemberAccess ??= [];
+            incoming.Reminders ??= [];
             Settings = incoming;
         }
         var result = JsonSerializer.Serialize(Settings, AppJsonContext.Default.AppSettings);

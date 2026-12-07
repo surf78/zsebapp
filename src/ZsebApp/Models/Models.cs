@@ -201,6 +201,9 @@ public sealed class AppSettings
     public long? BankBalance { get; set; }
     public DateTime? BankBalanceAt { get; set; }
 
+    /// <summary>Határidők / emlékeztetők (Határidők fül). Régi beállításokban nincs – üres lista.</summary>
+    public List<Reminder> Reminders { get; set; } = [];
+
     /// <summary>Jogosultságok a közös tár tagjainak (a tulajdonos = admin, rá nem vonatkozik). Akinek nincs sora: írhat, mindent lát.</summary>
     public List<MemberAccess> MemberAccess { get; set; } = [];
 
@@ -369,9 +372,52 @@ public static class AppTabs
     public static readonly IReadOnlyList<(string Key, string Label, string Path)> Hideable =
     [
         ("teendok", "Teendők", ""),
-        ("jegyzetek", "Jegyzetek", "jegyzetek"),
+        ("hataridok", "Határidők", "hataridok"),
         ("kiadasok", "Kiadások", "kiadasok"),
         ("szamlak", "Számlák", "szamlak"),
         ("iskola", "Iskola", "iskola"),
     ];
+}
+
+/// <summary>Határidő-emlékeztető, pl. „Mérőóra diktálás” minden hónap 12-éig. A lejárat előtt 3 nappal e-mail is megy (Apps Script).</summary>
+public sealed class Reminder
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; } = "";
+    /// <summary>A (következő) határidő.</summary>
+    public DateOnly Due { get; set; }
+    /// <summary><see cref="ReminderRepeat"/>: none | weekly | monthly | yearly.</summary>
+    public string Repeat { get; set; } = ReminderRepeat.None;
+    /// <summary>Havi / éves ismétlésnél az eredeti nap (pl. 31 → rövid hónapban az utolsó nap, utána újra 31).</summary>
+    public int? AnchorDay { get; set; }
+    public string Note { get; set; } = "";
+    /// <summary>Egyszeri emlékeztető elintézve.</summary>
+    public bool Done { get; set; }
+}
+
+public static class ReminderRepeat
+{
+    public const string None = "none";
+    public const string Weekly = "weekly";
+    public const string Monthly = "monthly";
+    public const string Yearly = "yearly";
+
+    public static readonly IReadOnlyList<(string Key, string Label)> All =
+        [(None, "Nincs"), (Weekly, "Hetente"), (Monthly, "Havonta"), (Yearly, "Évente")];
+
+    public static string Label(string? key) => All.FirstOrDefault(x => x.Key == key).Label ?? "Nincs";
+
+    /// <summary>A következő határidő az ismétlés szerint (egyszerinél null).</summary>
+    public static DateOnly? Next(Reminder r)
+    {
+        var day = r.AnchorDay ?? r.Due.Day;
+        DateOnly Clamp(int y, int m) => new(y, m, Math.Min(day, DateTime.DaysInMonth(y, m)));
+        switch (r.Repeat)
+        {
+            case Weekly: return r.Due.AddDays(7);
+            case Monthly: { var n = new DateOnly(r.Due.Year, r.Due.Month, 1).AddMonths(1); return Clamp(n.Year, n.Month); }
+            case Yearly: return Clamp(r.Due.Year + 1, r.Due.Month);
+            default: return null;
+        }
+    }
 }

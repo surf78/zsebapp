@@ -1335,3 +1335,13 @@ button.day-head:active { opacity: 0.7; }
 .day-head .day-sum { display: inline-flex; align-items: center; gap: 6px; }
 .day-head.open { background: var(--glass); }
 .school-maps { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
+
+/* ---------- Határidők ---------- */
+.tab { position: relative; }
+.tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 800; line-height: 17px; text-align: center; }
+.deadline-row.overdue { border-left: 4px solid var(--danger); }
+.deadline-row.due-soon { border-left: 4px solid #e07800; }
+.deadline-row .row-sub .overdue { font-weight: 800; }
+.repeat-seg .seg { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+.repeat-seg .seg.selected { background: var(--ocean); color: #fff; box-shadow: var(--ocean-shadow); }
+.done-row .bill-name { text-decoration: line-through; color: var(--muted); }
