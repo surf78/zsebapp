@@ -1334,3 +1334,4 @@ button.day-head:active { opacity: 0.7; }
 .day-head .day-count { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--muted); }
 .day-head .day-sum { display: inline-flex; align-items: center; gap: 6px; }
 .day-head.open { background: var(--glass); }
+.school-maps { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }

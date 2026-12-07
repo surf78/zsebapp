@@ -1,5 +1,17 @@
 // Kis JavaScript-segédek, amelyeket a C# kód JS interopon keresztül hív.
 window.zseb = {
+    // A Google Maps app megnyitása (pl. a helymegosztáshoz); ha nincs telepítve, a webes Google Maps.
+    openGoogleMaps: function () {
+        let left = false;
+        const onHide = function () { if (document.hidden) left = true; };
+        document.addEventListener('visibilitychange', onHide);
+        window.location.href = 'comgooglemaps://';
+        setTimeout(function () {
+            document.removeEventListener('visibilitychange', onHide);
+            if (!left && !document.hidden) window.location.href = 'https://www.google.com/maps';
+        }, 1500);
+    },
+
     // iPhone-on a megosztási lapot nyitja meg ("Mentés a Fájlokba"), máshol letölti a fájlt.
     // Szöveg vágólapra másolása (pl. a Parancsok beállításához). true = sikerült.
     copyText: async function (text) {

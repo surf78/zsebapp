@@ -1,6 +1,7 @@
 @page "/iskola"
 @implements IDisposable
 @inject SyncService Sync
+@inject IJSRuntime JS
 
 <PageTitle>Iskola – ZsebApp</PageTitle>
 
@@ -43,6 +44,11 @@
                 A KRÉTA-szinkron hibát jelzett@(st.UtolsoHibaIdo is { } ht ? $" ({Fmt.Updated(ht.ToLocalTime())})" : ""): @st.UtolsoHiba
             </p>
         }
+
+        <button type="button" class="btn block school-maps" @onclick="OpenMaps">
+            <Icon Name="pin" Size="20" />
+            <span>Izabella helye (Google Maps)</span>
+        </button>
 
         <div class="segmented school-tabs" role="tablist">
             <button type="button" role="tab" class="seg @(tab == "hazi" ? "selected" : null)" aria-selected="@(tab == "hazi" ? "true" : "false")" @onclick="@(() => tab = "hazi")">
@@ -184,6 +190,9 @@
 
     private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
     private static DateTime Min(DateTime a, DateTime b) => a < b ? a : b;
+
+    /// <summary>A Google Maps appot nyitja meg: ott a helymegosztásnál látszik, merre van (a Google ezt nem engedi beágyazni).</summary>
+    private async Task OpenMaps() => await JS.InvokeVoidAsync("zseb.openGoogleMaps");
 
     private static DateOnly? DueDay(IskolaHazi h) =>
         DateOnly.TryParseExact(h.HataridoNap, "yyyy-MM-dd", out var d) ? d
