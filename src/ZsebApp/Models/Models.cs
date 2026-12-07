@@ -379,20 +379,30 @@ public static class AppTabs
     ];
 }
 
-/// <summary>Határidő-emlékeztető, pl. „Mérőóra diktálás” minden hónap 12-éig. A lejárat előtt 3 nappal e-mail is megy (Apps Script).</summary>
+/// <summary>
+/// Határidő-emlékeztető, pl. „Mérőóra diktálás” minden hónap 12-éig. Ismétlődőnél minden alkalom (havonta, hetente…)
+/// külön elvégezhető (<see cref="DoneDates"/>). A lejárat előtt 3 nappal e-mail is megy (Apps Script).
+/// </summary>
 public sealed class Reminder
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Title { get; set; } = "";
-    /// <summary>A (következő) határidő.</summary>
+    /// <summary>Az (első) határidő; ismétlődőnél ettől kezdve van minden alkalom.</summary>
     public DateOnly Due { get; set; }
     /// <summary><see cref="ReminderRepeat"/>: none | weekly | monthly | yearly.</summary>
     public string Repeat { get; set; } = ReminderRepeat.None;
-    /// <summary>Havi / éves ismétlésnél az eredeti nap (pl. 31 → rövid hónapban az utolsó nap, utána újra 31).</summary>
+    /// <summary>Havi / éves ismétlésnél az eredeti nap (pl. 31 → rövid hónapban az utolsó nap).</summary>
     public int? AnchorDay { get; set; }
+    /// <summary>Összeg forintban (nem kötelező), pl. a befizetendő számla.</summary>
+    public long? Amount { get; set; }
     public string Note { get; set; } = "";
-    /// <summary>Egyszeri emlékeztető elintézve.</summary>
+    /// <summary>Régi mező (egyszeri elvégezve) – a <see cref="DoneDates"/> váltotta fel.</summary>
     public bool Done { get; set; }
+    /// <summary>Az elvégzett alkalmak dátumai ("yyyy-MM-dd").</summary>
+    public List<string> DoneDates { get; set; } = [];
+
+    public bool IsDone(DateOnly occurrence) =>
+        (DoneDates ?? []).Contains(occurrence.ToString("yyyy-MM-dd")) || (Done && Repeat == ReminderRepeat.None);
 }
 
 public static class ReminderRepeat
@@ -407,17 +417,41 @@ public static class ReminderRepeat
 
     public static string Label(string? key) => All.FirstOrDefault(x => x.Key == key).Label ?? "Nincs";
 
-    /// <summary>A következő határidő az ismétlés szerint (egyszerinél null).</summary>
-    public static DateOnly? Next(Reminder r)
+    /// <summary>Az alkalmak dátumai a [from, to] időszakban (az első határidő előtt nincs alkalom).</summary>
+    public static IEnumerable<DateOnly> Occurrences(Reminder r, DateOnly from, DateOnly to)
     {
+        if (to < r.Due) yield break;
         var day = r.AnchorDay ?? r.Due.Day;
         DateOnly Clamp(int y, int m) => new(y, m, Math.Min(day, DateTime.DaysInMonth(y, m)));
         switch (r.Repeat)
         {
-            case Weekly: return r.Due.AddDays(7);
-            case Monthly: { var n = new DateOnly(r.Due.Year, r.Due.Month, 1).AddMonths(1); return Clamp(n.Year, n.Month); }
-            case Yearly: return Clamp(r.Due.Year + 1, r.Due.Month);
-            default: return null;
+            case Weekly:
+            {
+                var d = r.Due;
+                if (d < from) d = d.AddDays((from.DayNumber - d.DayNumber + 6) / 7 * 7);
+                for (; d <= to; d = d.AddDays(7)) if (d >= from) yield return d;
+                break;
+            }
+            case Monthly:
+            {
+                var start = from > r.Due ? from : r.Due;
+                for (var cur = new DateOnly(start.Year, start.Month, 1); cur <= to; cur = cur.AddMonths(1))
+                {
+                    var d = Clamp(cur.Year, cur.Month);
+                    if (d >= from && d <= to && d >= r.Due) yield return d;
+                }
+                break;
+            }
+            case Yearly:
+                for (var y = Math.Max(from.Year, r.Due.Year); y <= to.Year; y++)
+                {
+                    var d = Clamp(y, r.Due.Month);
+                    if (d >= from && d <= to && d >= r.Due) yield return d;
+                }
+                break;
+            default:
+                if (r.Due >= from && r.Due <= to) yield return r.Due;
+                break;
         }
     }
 }

@@ -1345,3 +1345,8 @@ button.day-head:active { opacity: 0.7; }
 .repeat-seg .seg { font-size: 13px; padding-left: 4px; padding-right: 4px; }
 .repeat-seg .seg.selected { background: var(--ocean); color: #fff; box-shadow: var(--ocean-shadow); }
 .done-row .bill-name { text-decoration: line-through; color: var(--muted); }
+.deadline-totals { margin-top: 10px; }
+.deadline-amount { font-size: 18px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.deadline-row.done { border-left: 4px solid var(--paid); }
+.deadline-row.done .bill-name { color: var(--muted); }
+.deadline-row.done .deadline-amount { color: var(--paid); }

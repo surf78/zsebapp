@@ -691,13 +691,13 @@ function hataridoEllenorzes() {
     const sor = x => {
       const n = napok(x.d);
       const mikor = n === 0 ? 'MA jár le' : n === 1 ? 'holnap jár le' : n + ' nap múlva jár le';
-      return '• ' + x.t + ' – ' + mikor + ' (' + x.d.replace(/-/g, '. ') + '.)' + (x.n ? '\n  ' + x.n : '');
+      return '• ' + x.t + (x.a ? ' – ' + x.a : '') + ' – ' + mikor + ' (' + x.d.replace(/-/g, '. ') + '.)' + (x.n ? '\n  ' + x.n : '');
     };
     const subject = kuldendo.length === 1
       ? 'ZsebApp határidő: ' + kuldendo[0].t + ' (' + (napok(kuldendo[0].d) === 0 ? 'ma' : napok(kuldendo[0].d) === 1 ? 'holnap' : napok(kuldendo[0].d) + ' nap múlva') + ')'
       : 'ZsebApp: ' + kuldendo.length + ' közelgő határidő';
     const body = 'Közelgő határidők a ZsebAppban:\n\n' + kuldendo.map(sor).join('\n') +
-      '\n\nHa elintézted, a ZsebApp Határidők fülén jelöld „Kész”-nek.';
+      '\n\nHa elintézted, a ZsebApp Határidők fülén jelöld „Elvégezve”-nek.';
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, body);
     kuldendo.forEach(x => { sent[x.id + '|' + x.d] = 1; });
   }

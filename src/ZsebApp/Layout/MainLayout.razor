@@ -100,8 +100,10 @@
     {
         get
         {
-            var limit = DateOnly.FromDateTime(DateTime.Today).AddDays(3);
-            return (Data.Settings.Reminders ?? []).Count(r => !r.Done && r.Due <= limit);
+            // Az elmúlt hónap el nem végzett és a 3 napon belüli alkalmai.
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            return (Data.Settings.Reminders ?? [])
+                .Sum(r => ReminderRepeat.Occurrences(r, today.AddDays(-31), today.AddDays(3)).Count(d => !r.IsDone(d)));
         }
     }
 
