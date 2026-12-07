@@ -2,7 +2,10 @@
 @implements IDisposable
 @inject SyncService Sync
 
-<p class="section-label">Közös használat</p>
+@if (!LoginOnly)
+{
+    <p class="section-label">Közös használat</p>
+}
 <section class="card form sync-panel">
     @switch (S.Phase)
     {
@@ -45,14 +48,10 @@
         case "noHousehold":
             <p class="form-note">Bejelentkezve: <strong>@S.Name</strong> (@S.Email)</p>
             <p class="form-note">
-                Még nem vagy tagja közös tárnak. Ha a párod már létrehozta, kérd meg, hogy a Beállításokban
+                Ez a fiók még nem tagja a ZsebAppnak. Kérd meg a tulajdonost, hogy a Beállításokban
                 adja hozzá ezt az e-mail címet: <strong>@S.Email</strong>, majd koppints a <em>Keresés újra</em> gombra.
             </p>
-            <p class="form-note">
-                Ha te vagy az első: hozd létre a közös tárat – a telefonon lévő adataid feltöltődnek, utána add hozzá a párod e-mail címét.
-            </p>
             <Feedback Error="@(error ?? SyncText.ErrorMessage(S.Error))" Info="@info" />
-            <button class="btn primary block" disabled="@busy" @onclick="CreateHousehold">Közös tár létrehozása</button>
             <div class="sync-links">
                 <button class="link-btn" disabled="@busy" @onclick="FindAgain">Keresés újra</button>
                 <button class="link-btn" @onclick="SignOut">Kilépés</button>
@@ -107,6 +106,9 @@
 </section>
 
 @code {
+    /// <summary>A belépő képernyőn (bejelentkezés előtt) – fejléc nélkül.</summary>
+    [Parameter] public bool LoginOnly { get; set; }
+
     private SyncState S => Sync.State;
 
     private bool busy;

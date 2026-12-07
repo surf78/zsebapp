@@ -75,12 +75,21 @@ public sealed class SyncService(IJSRuntime js, AppData data) : IDisposable
         {
             // A szinkron modul nem töltődött be (pl. régi gyorstár) – az app helyben tovább működik.
         }
+        if (!Ready)
+        {
+            Ready = true;
+            StateChanged?.Invoke();
+        }
     }
+
+    /// <summary>Már tudjuk, be van-e állítva a közös tár és mi az állapota (addig a MainLayout csak „Betöltés…”-t mutat).</summary>
+    public bool Ready { get; private set; }
 
     [JSInvokable]
     public void OnSyncState(string json)
     {
         State = JsonSerializer.Deserialize(json, AppJsonContext.Default.SyncState) ?? new SyncState();
+        Ready = true;
         data.SyncActive = State.Connected;
         data.UserName = string.IsNullOrWhiteSpace(State.Name) ? null : State.Name;
         StateChanged?.Invoke();

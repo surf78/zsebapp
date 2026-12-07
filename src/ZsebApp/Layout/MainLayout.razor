@@ -5,6 +5,25 @@
 @inject AppData Data
 @inject SyncService Sync
 
+@if (Gated)
+{
+    @* Bejelentkezés nélkül semmi nem látszik az appból, csak a belépés (közös tár beállítva). *@
+    <div class="login-screen">
+        <div class="login-box">
+            <h1 class="login-title">ZsebApp</h1>
+            @if (!Sync.Ready || Sync.State.Phase == "loading")
+            {
+                <p class="login-loading">Betöltés…</p>
+            }
+            else
+            {
+                <SyncPanel LoginOnly="true" />
+            }
+        </div>
+    </div>
+}
+else
+{
 <div class="app @(Access.ReadOnly ? "readonly" : null)" data-tab-index="@TabIndex(currentPath ?? "")" data-tab-count="@Tabs.Length">
     @* A @key miatt minden fülváltásnál újraépül, így lejátszódik a csúszó animáció. *@
     <main class="content @animClass" @key="currentPath">
@@ -66,6 +85,7 @@
         }
     </nav>
 </div>
+}
 
 @code {
     /// <summary>A fülek sorrendje (húzásos lapozáshoz).</summary>
@@ -93,7 +113,10 @@
     private AccessInfo Access = AccessInfo.Full;
 
     /// <summary>A lebegő mikrofon: a Teendők oldalon saját gomb van; csak olvasásnál és rejtett Teendőknél nincs.</summary>
-    private bool ShowFab => !IsTodosPage && !Access.ReadOnly && Access.CanSeePath("");
+    /// <summary>Be van állítva a közös tár, de nincs bejelentkezve / nem tag: csak a belépő képernyő látszik.</summary>
+    private bool Gated => !Sync.Ready || (Sync.State.Configured && !Sync.State.Connected);
+
+    private bool ShowFab => !Gated && !IsTodosPage && !Access.ReadOnly && Access.CanSeePath("");
 
     /// <summary>Lejárt vagy 3 napon belül esedékes határidők száma (a Határidők fülön jelvény).</summary>
     private int DueSoonCount
