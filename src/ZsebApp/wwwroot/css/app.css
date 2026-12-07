@@ -1233,6 +1233,8 @@ a.action { text-decoration: none; }
 /* ---------- Iskola (KRÉTA) ---------- */
 .school-status { margin: 0 4px 8px; font-size: 13px; color: var(--muted); }
 .school-error { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: rgba(200, 16, 46, 0.12); color: var(--danger); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.school-warn { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: rgba(230, 150, 0, 0.18); color: #9a5b00; font-size: 13.5px; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .school-warn { color: #ffc25a; } }
 .school-tabs { margin-bottom: 12px; background: var(--glass); }
 .school-tabs .seg.selected { background: var(--ocean); color: #fff; box-shadow: var(--ocean-shadow); }
 .school-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }

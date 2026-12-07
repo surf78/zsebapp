@@ -33,6 +33,10 @@
                 <span>Betöltés…</span>
             }
         </p>
+        @if (st?.UtolsoSzinkron is { } last && IsStale(last.ToLocalTime(), DateTime.Now))
+        {
+            <p class="school-warn">A KRÉTA-szinkron régóta nem futott – nézd meg a NAS-t.</p>
+        }
         @if (!string.IsNullOrWhiteSpace(st?.UtolsoHiba))
         {
             <p class="school-error">
@@ -160,6 +164,26 @@
         Sync.IskolaChanged -= OnChanged;
         Sync.StateChanged -= OnChanged;
     }
+
+    /// <summary>
+    /// A NAS 6 és 21 óra között félóránként szinkronizál. „Régi”, ha a legutóbbi futás óta
+    /// több mint 2 órányi „aktív” (6–21 óra közötti) idő telt el – éjjel tehát nem jelez.
+    /// </summary>
+    private static bool IsStale(DateTime last, DateTime now)
+    {
+        if (now <= last) return false;
+        var active = TimeSpan.Zero;
+        for (var day = last.Date; day <= now.Date && active <= TimeSpan.FromHours(2); day = day.AddDays(1))
+        {
+            var from = Max(day.AddHours(6), last);
+            var to = Min(day.AddHours(21), now);
+            if (to > from) active += to - from;
+        }
+        return active > TimeSpan.FromHours(2);
+    }
+
+    private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
+    private static DateTime Min(DateTime a, DateTime b) => a < b ? a : b;
 
     private static DateOnly? DueDay(IskolaHazi h) =>
         DateOnly.TryParseExact(h.HataridoNap, "yyyy-MM-dd", out var d) ? d
