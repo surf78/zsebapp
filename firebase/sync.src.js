@@ -14,7 +14,7 @@
 
 import { initializeApp } from 'firebase/app';
 import {
-    initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged,
+    initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence, onAuthStateChanged,
     signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification,
     sendPasswordResetEmail, updateProfile, signOut
 } from 'firebase/auth';
@@ -480,6 +480,30 @@ z.sync = {
             connect(ref.id);
             return null;
         } catch (e) { return errCode(e); }
+    },
+
+    // Új felhasználó létrehozása a tulajdonos telefonjáról (a ZsebAppban nincs regisztráció). Külön Firebase-példánnyal
+    // történik, így a tulajdonos bejelentkezve marad; az új fiók megerősítő e-mailt kap, majd tagként bekerül.
+    createUser: async function (name, mail, password) {
+        mail = (mail || '').trim().toLowerCase();
+        if (!mail || !S.hid) return 'invalid';
+        let existed = false;
+        try {
+            if (!S.adminApp) S.adminApp = initializeApp(S.app.options, 'zseb-admin');
+            if (!S.adminAuth) S.adminAuth = initializeAuth(S.adminApp, { persistence: inMemoryPersistence });
+            const cred = await createUserWithEmailAndPassword(S.adminAuth, mail, password || '');
+            if (name && name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
+            try { await sendEmailVerification(cred.user); } catch (e) { console.error('ZsebApp verification', e); }
+            await signOut(S.adminAuth);
+        } catch (e) {
+            if (e && e.code === 'auth/email-already-in-use') existed = true;
+            else return errCode(e);
+        }
+        try {
+            await updateDoc(doc(S.db, 'households', S.hid), { memberEmails: arrayUnion(mail) });
+            await setDoc(doc(S.db, 'memberIndex', mail), { hid: S.hid });
+        } catch (e) { return errCode(e); }
+        return existed ? 'exists' : null;
     },
 
     addMember: async function (mail) {

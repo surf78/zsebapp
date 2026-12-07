@@ -16,31 +16,17 @@
 
         case "signedOut":
             <p class="form-note">
-                Jelentkezz be, és a párod telefonján ugyanazok az adatok látszanak: amit az egyikőtök módosít,
-                a másiknál pár másodpercen belül megjelenik. Internet nélkül is működik, utána szinkronizál.
+                Lépj be a kapott e-mail címmel és jelszóval. Fiókot a ZsebApp tulajdonosa hoz létre
+                (Beállítások → Közös használat → Új felhasználó) – regisztrálni nem lehet.
             </p>
-            @if (register)
-            {
-                <input class="input" placeholder="Neved (pl. István)" autocomplete="name" @bind="name" @bind:event="oninput" />
-            }
             <input class="input" type="email" placeholder="E-mail cím" autocomplete="email" inputmode="email"
                    autocapitalize="off" @bind="email" @bind:event="oninput" />
-            <input class="input" type="password" placeholder="@(register ? "Jelszó (min. 6 karakter)" : "Jelszó")"
-                   autocomplete="@(register ? "new-password" : "current-password")" @bind="password" @bind:event="oninput" />
+            <input class="input" type="password" placeholder="Jelszó" autocomplete="current-password" @bind="password" @bind:event="oninput" />
             <Feedback Error="@error" Info="@info" />
-            @if (register)
-            {
-                <button class="btn primary block" disabled="@busy" @onclick="Register">Regisztráció</button>
-                <button class="link-btn" @onclick="() => SwitchMode(false)">Már van fiókom – belépés</button>
-            }
-            else
-            {
-                <button class="btn primary block" disabled="@busy" @onclick="SignIn">Belépés</button>
-                <div class="sync-links">
-                    <button class="link-btn" @onclick="() => SwitchMode(true)">Új fiók (regisztráció)</button>
-                    <button class="link-btn" @onclick="ResetPassword">Elfelejtett jelszó</button>
-                </div>
-            }
+            <button class="btn primary block" disabled="@busy" @onclick="SignIn">Belépés</button>
+            <div class="sync-links">
+                <button class="link-btn" @onclick="ResetPassword">Elfelejtett jelszó</button>
+            </div>
             break;
 
         case "verify":
@@ -93,11 +79,19 @@
                     </div>
                 }
             </div>
-            <div class="add-member">
-                <input class="input" type="email" placeholder="E-mail cím hozzáadása" inputmode="email" autocapitalize="off"
-                       @bind="newMember" @bind:event="oninput" />
-                <button class="btn" disabled="@(busy || string.IsNullOrWhiteSpace(newMember))" @onclick="AddMember">Hozzáadás</button>
-            </div>
+            @if (S.IsOwner)
+            {
+                <div class="new-user">
+                    <span class="field-label">Új felhasználó</span>
+                    <input class="input" placeholder="Név (pl. Izabella)" autocomplete="off" @bind="newName" @bind:event="oninput" />
+                    <input class="input" type="email" placeholder="E-mail cím" inputmode="email" autocapitalize="off" autocomplete="off"
+                           @bind="newMember" @bind:event="oninput" />
+                    <input class="input" type="text" placeholder="Jelszó (min. 6 karakter)" autocapitalize="off" autocomplete="new-password"
+                           @bind="newPassword" @bind:event="oninput" />
+                    <button class="btn primary block" disabled="@(busy || string.IsNullOrWhiteSpace(newMember))" @onclick="CreateUser">Felhasználó létrehozása</button>
+                    <p class="form-note">A felhasználó egy megerősítő e-mailt kap; a linkre kattintás után ezzel az e-mail címmel és jelszóval tud belépni. Ha a címhez már van fiók, csak tagként adom hozzá.</p>
+                </div>
+            }
             <Feedback Error="@(error ?? SyncText.ErrorMessage(S.Error))" Info="@info" />
             <button class="link-btn" @onclick="SignOut">Kilépés (az adatok ezen a telefonon megmaradnak)</button>
             break;
@@ -115,12 +109,13 @@
 @code {
     private SyncState S => Sync.State;
 
-    private bool register;
     private bool busy;
     private string name = "";
     private string email = "";
     private string password = "";
     private string newMember = "";
+    private string newName = "";
+    private string newPassword = "";
     private string? error;
     private string? info;
 
@@ -139,12 +134,6 @@
 
     public void Dispose() => Sync.StateChanged -= OnState;
 
-    private void SwitchMode(bool reg)
-    {
-        register = reg;
-        error = info = null;
-    }
-
     private async Task Run(Func<Task<string?>> action, string? okInfo = null)
     {
         busy = true;
@@ -153,7 +142,7 @@
         {
             var code = await action();
             error = SyncText.ErrorMessage(code);
-            if (error is null) info = okInfo;
+            if (error is null && okInfo is not null) info = okInfo;
         }
         finally
         {
@@ -167,21 +156,6 @@
         if (r is null) password = "";
         return r;
     });
-
-    private Task Register()
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            error = "Add meg a neved – ez látszik majd a teendőknél.";
-            return Task.CompletedTask;
-        }
-        return Run(async () =>
-        {
-            var r = await Sync.RegisterAsync(name, email, password);
-            if (r is null) password = "";
-            return r;
-        });
-    }
 
     private Task ResetPassword()
     {
@@ -203,14 +177,30 @@
         return null;
     });
 
-    private Task AddMember() => Run(async () =>
+    /// <summary>Új felhasználó (fiók + tagság) – csak a tulajdonos. Meglévő fióknál csak tagként adja hozzá.</summary>
+    private Task CreateUser()
     {
         var mail = newMember.Trim().ToLowerInvariant();
-        if (!mail.Contains('@')) return "invalid";
-        var r = await Sync.AddMemberAsync(mail);
-        if (r is null) newMember = "";
-        return r;
-    }, "Hozzáadva. A párod lépjen be ezzel az e-mail címmel (vagy regisztráljon vele).");
+        if (!mail.Contains('@')) { error = SyncText.ErrorMessage("invalid"); return Task.CompletedTask; }
+        if (string.IsNullOrWhiteSpace(newName)) { error = "Add meg a nevét – ez látszik majd a teendőknél."; return Task.CompletedTask; }
+        if (newPassword.Trim().Length < 6) { error = SyncText.ErrorMessage("auth/weak-password"); return Task.CompletedTask; }
+        return Run(async () =>
+        {
+            var r = await Sync.CreateUserAsync(newName.Trim(), mail, newPassword.Trim());
+            if (r is "exists")
+            {
+                newMember = newName = newPassword = "";
+                info = "Ehhez a címhez már volt fiók – tagként hozzáadtam, a saját jelszavával tud belépni.";
+                return null;
+            }
+            if (r is null)
+            {
+                info = $"Kész: {mail} létrehozva és hozzáadva. Kapott egy megerősítő e-mailt – utána be tud lépni. A jogait lent, a Jogosultságoknál állíthatod.";
+                newMember = newName = newPassword = "";
+            }
+            return r;
+        });
+    }
 
     private Task RemoveMember(string mail) => Run(() => Sync.RemoveMemberAsync(mail));
 

@@ -222,6 +222,8 @@ public sealed class SyncService(IJSRuntime js, AppData data) : IDisposable
     public Task<string?> ResetPasswordAsync(string email) => Call("zseb.sync.resetPassword", email);
     public Task<string?> CreateHouseholdAsync() => Call("zseb.sync.createHousehold");
     public Task<string?> AddMemberAsync(string email) => Call("zseb.sync.addMember", email);
+    /// <summary>Új fiók létrehozása (a tulajdonos, külön Firebase-példánnyal – ő bejelentkezve marad) és tagként felvétele. "exists" = már volt fiók, csak tag lett.</summary>
+    public Task<string?> CreateUserAsync(string name, string email, string password) => Call("zseb.sync.createUser", name, email, password);
     public Task<string?> RemoveMemberAsync(string email) => Call("zseb.sync.removeMember", email);
     public Task<string?> SetSmsSecretAsync(string? secret) => Call("zseb.sync.setSmsSecret", secret);
     /// <summary>A közelgő határidők másolata a háztartás „remind” dokumentumába – ebből küld e-mailt a Google Apps Script.</summary>

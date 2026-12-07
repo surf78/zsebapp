@@ -17,6 +17,7 @@ Személyes iPhone-app (iPhone 11) István számára: teendők, jegyzetek, kiadá
   - Beállítások: `wwwroot/js/firebase-config.js` (`window.zsebFirebaseConfig`, null = csak helyi tárolás). Szabályok: `firebase/firestore.rules` (a Firebase konzolban kell közzétenni).
   - Felhőben: `households/{hid}` (owner, memberEmails), `households/{hid}/{kulcs}/{id}` = `{ j: elem JSON }`, `memberIndex/{email}` = `{ hid }`.
   - `AppData.SaveXAsync` → localStorage + `zseb.sync.push` (a JS csak a .NET által legutóbb látott állapothoz képesti változást írja ki); a felhőből jövő adat: `SyncService.OnRemoteData` → `AppData.ApplyRemote` (+ `Changed` esemény; az oldalak a `DataPage` alaposztállyal frissülnek).
+  - Nincs regisztráció (2026-12): a belépő képernyőn csak e-mail + jelszó; új felhasználót a tulajdonos hoz létre a Beállítások → Közös használat → „Új felhasználó” résznél (JS `createUser`: külön Firebase-példány `inMemoryPersistence`-szel, így a tulajdonos bejelentkezve marad; megerősítő e-mail + tagság; meglévő fióknál csak tag lesz).
   - Felület: `Shared/SyncPanel.razor` a Beállítások tetején; a teendőknél `TodoItem.CreatedBy` mutatja, ki vette fel.
 - JSON: forrásgenerált `AppJsonContext` – új modelltípust ott is fel kell venni. Régi mentésekkel visszafelé kompatibilisnek kell maradni (új mezők legyenek opcionálisak / alapértékesek).
 - JavaScript-segédek: `wwwroot/js/zseb.js` (fájlmentés/megosztás, hangfelismerés „vége” záró szóval, húzásos lapozás, nagyítás tiltása).

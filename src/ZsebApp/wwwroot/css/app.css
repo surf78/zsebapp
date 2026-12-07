@@ -1352,3 +1352,4 @@ button.day-head:active { opacity: 0.7; }
 .deadline-row.done .deadline-amount { color: var(--paid); }
 .school-link-edit { display: block; margin: -4px auto 12px; padding: 6px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700; background: var(--glass-strong); color: var(--accent); box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
 .school-link-form { margin-bottom: 12px; }
+.new-user { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
