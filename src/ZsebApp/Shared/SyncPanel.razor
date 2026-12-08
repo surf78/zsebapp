@@ -82,6 +82,15 @@
             {
                 <div class="new-user">
                     <span class="field-label">Új felhasználó</span>
+                    <div class="segmented user-kind" role="radiogroup" aria-label="Felhasználó fajtája">
+                        <button type="button" role="radio" aria-checked="@(!newSeparate ? "true" : "false")"
+                                class="seg @(!newSeparate ? "selected" : null)" @onclick="() => newSeparate = false">Családtag</button>
+                        <button type="button" role="radio" aria-checked="@(newSeparate ? "true" : "false")"
+                                class="seg @(newSeparate ? "selected" : null)" @onclick="() => newSeparate = true">Saját, külön ZsebApp</button>
+                    </div>
+                    <p class="form-note">@(newSeparate
+                        ? "Külön, üres ZsebAppot kap: a ti adataitokat nem látja, ti sem az övét. Ő lesz benne az admin, és ugyanígy hozhat létre felhasználókat a saját családjának."
+                        : "Tag lesz a ti közös tárotokban: látja az adataitokat (amit a Jogosultságoknál engedsz).")</p>
                     <input class="input" placeholder="Név (pl. Izabella)" autocomplete="off" @bind="newName" @bind:event="oninput" />
                     <input class="input" type="email" placeholder="E-mail cím" inputmode="email" autocapitalize="off" autocomplete="off"
                            @bind="newMember" @bind:event="oninput" />
@@ -118,6 +127,7 @@
     private string newMember = "";
     private string newName = "";
     private string newPassword = "";
+    private bool newSeparate;
     private string? error;
     private string? info;
 
@@ -188,16 +198,21 @@
         if (newPassword.Trim().Length < 6) { error = SyncText.ErrorMessage("auth/weak-password"); return Task.CompletedTask; }
         return Run(async () =>
         {
-            var r = await Sync.CreateUserAsync(newName.Trim(), mail, newPassword.Trim());
+            var separate = newSeparate;
+            var r = await Sync.CreateUserAsync(newName.Trim(), mail, newPassword.Trim(), separate);
             if (r is "exists")
             {
                 newMember = newName = newPassword = "";
-                info = "Ehhez a címhez már volt fiók – tagként hozzáadtam, a saját jelszavával tud belépni.";
+                info = separate
+                    ? "Ehhez a címhez már volt fiók – a saját jelszavával belépve saját, üres ZsebAppot kap (ha még nem tagja egy másiknak)."
+                    : "Ehhez a címhez már volt fiók – tagként hozzáadtam, a saját jelszavával tud belépni.";
                 return null;
             }
             if (r is null)
             {
-                info = $"Kész: {mail} létrehozva és hozzáadva. Kapott egy megerősítő e-mailt – utána be tud lépni. A jogait lent, a Jogosultságoknál állíthatod.";
+                info = separate
+                    ? $"Kész: {mail} létrehozva, saját, külön ZsebAppal. Kapott egy megerősítő e-mailt – utána belépve egy üres ZsebApp vár rá, amiben ő az admin."
+                    : $"Kész: {mail} létrehozva és hozzáadva. Kapott egy megerősítő e-mailt – utána be tud lépni. A jogait lent, a Jogosultságoknál állíthatod.";
                 newMember = newName = newPassword = "";
             }
             return r;

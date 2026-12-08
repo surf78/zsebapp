@@ -156,18 +156,9 @@ public static class BillDefaults
 {
     public const string OtherGroup = "Egyéb";
 
-    /// <summary>Az első indításkor létrehozott fix tételek. Később szabadon törölhetők, bővíthetők.</summary>
-    public static List<BillTemplate> Create() =>
-    [
-        new() { Group = "Ház (Petrőczy)", Name = "Gázszámla" },
-        new() { Group = "Ház (Petrőczy)", Name = "Víz" },
-        new() { Group = "Ház (Petrőczy)", Name = "Áram" },
-        new() { Group = "Ház (Petrőczy)", Name = "Hulladékszállítás" },
-        new() { Group = "Rendszeres utalás", Name = "Babaváró", DefaultAmount = 45834 },
-        new() { Group = "Rendszeres utalás", Name = "Nyugdíj-megtakarítás", DefaultAmount = 39848 },
-        new() { Group = "Rendszeres utalás", Name = "YouTube", DefaultAmount = 6990 },
-        new() { Group = "Rendszeres utalás", Name = "iCloud", DefaultAmount = 1290 },
-    ];
+    /// <summary>Az első indításkor létrehozott fix tételek: üres (2026-12 óta – az új, külön ZsebApp nulláról indul;
+    /// a meglévő háztartások tételei a közös tárból jönnek).</summary>
+    public static List<BillTemplate> Create() => [];
 }
 
 /// <summary>Hónap-kulcs ("2026-10") kezelése.</summary>
@@ -201,6 +192,13 @@ public sealed class AppSettings
     public long? BankBalance { get; set; }
     public DateTime? BankBalanceAt { get; set; }
 
+    /// <summary>„Alap” (külön, nulláról indított) ZsebApp: nincs Iskola fül és bank kapcsolat, a mérőket a felhasználó veszi fel.
+    /// István háztartásában false (régi beállításokban nincs).</summary>
+    public bool Basic { get; set; }
+
+    /// <summary>Saját mérőlista; null = a beépített lista (<see cref="MeterTypes.Builtin"/>).</summary>
+    public List<MeterDef>? CustomMeters { get; set; }
+
     /// <summary>Izabella Google Maps helymegosztási linkje (Iskola → „Izabella helye” gomb). Csak a közös tárban van, a repóban nem.</summary>
     public string? LocationLink { get; set; }
 
@@ -226,7 +224,7 @@ public sealed class MeterReading
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     /// <summary>A mérő neve: "Gáz", "Áram – Ház", "Víz – Locsoló (586)" vagy "Víz – Főóra (405)" (lásd <see cref="MeterTypes"/>).</summary>
-    public string Meter { get; set; } = MeterTypes.All[0].Name;
+    public string Meter { get; set; } = "";
     public decimal Value { get; set; }
     public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Now);
     public string Note { get; set; } = "";
@@ -236,7 +234,18 @@ public sealed record MeterType(string Name, string Unit, string Color, string Ic
 
 public static class MeterTypes
 {
-    public static readonly IReadOnlyList<MeterType> All =
+    /// <summary>
+    /// Az aktuális háztartás mérői: ha a beállításokban saját lista van (<see cref="AppSettings.CustomMeters"/>, pl. egy
+    /// újonnan létrehozott, külön ZsebAppban), az; különben a beépített lista (István háztartása). Az AppData állítja.
+    /// </summary>
+    public static IReadOnlyList<MeterType> All => custom ?? Builtin;
+
+    private static IReadOnlyList<MeterType>? custom;
+
+    public static void SetCustom(IEnumerable<MeterDef>? defs) =>
+        custom = defs?.Select(d => new MeterType(d.Name, d.Unit, d.Color, d.Icon)).ToList();
+
+    public static readonly IReadOnlyList<MeterType> Builtin =
     [
         new("Gáz", "m³", "#ff7a00", "flame"),
         new("Áram – Ház", "kWh", "#e0a800", "bolt"),
@@ -244,7 +253,25 @@ public static class MeterTypes
         new("Víz – Főóra (405)", "m³", "#0a8fc4", "drop"),
     ];
 
-    public static MeterType Get(string name) => All.FirstOrDefault(m => m.Name == name) ?? All[0];
+    public static MeterType Get(string name) => All.FirstOrDefault(m => m.Name == name) ?? new MeterType(name, "", "#7a8a99", "gauge");
+
+    /// <summary>Az új mérőnél választható fajták (ikon, szín, mértékegység).</summary>
+    public static readonly IReadOnlyList<(string Label, string Unit, string Color, string Icon)> Kinds =
+    [
+        ("Gáz", "m³", "#ff7a00", "flame"),
+        ("Áram", "kWh", "#e0a800", "bolt"),
+        ("Víz", "m³", "#0a8fc4", "drop"),
+        ("Egyéb", "", "#7a8a99", "gauge"),
+    ];
+}
+
+/// <summary>Saját mérő (külön ZsebAppban a felhasználó veszi fel).</summary>
+public sealed class MeterDef
+{
+    public string Name { get; set; } = "";
+    public string Unit { get; set; } = "";
+    public string Color { get; set; } = "#7a8a99";
+    public string Icon { get; set; } = "gauge";
 }
 
 /// <summary>Teljes adatmentés (export / import).</summary>

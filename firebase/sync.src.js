@@ -258,6 +258,22 @@ function onListenError(err) {
     }
 }
 
+// Közös tár létrehozása a bejelentkezett felhasználónak (ő lesz a tulajdonos). fresh = nulláról induló, külön ZsebApp.
+async function createOwnHousehold(fresh) {
+    try {
+        if (!navigator.onLine) return 'offline';
+        if (fresh) S.dotnet.invokeMethod('PrepareNewHousehold');
+        const ref = await addDoc(collection(S.db, 'households'), {
+            owner: S.user.uid, memberEmails: [email()], createdAt: serverTimestamp()
+        });
+        await setDoc(doc(S.db, 'memberIndex', email()), { hid: ref.id });
+        const all = JSON.parse(S.dotnet.invokeMethod('ExportAll'));
+        await writeEntries(ref.id, all);
+        connect(ref.id);
+        return null;
+    } catch (e) { return errCode(e); }
+}
+
 async function findHousehold() {
     setPhase('loading');
     try {
@@ -278,6 +294,15 @@ async function findHousehold() {
         }
         if (!hid) {
             lsSet(HID_KEY, null);
+            // A tulajdonos „saját, külön ZsebApp”-ként hozta létre a fiókot: az első belépéskor üres közös tár készül neki.
+            try {
+                const own = await getDoc(doc(S.db, 'selfOwners', email()));
+                if (own.exists()) {
+                    const err = await createOwnHousehold(true);
+                    if (!err) { try { await deleteDoc(doc(S.db, 'selfOwners', email())); } catch (e3) { } return; }
+                    console.error('ZsebApp saját tár', err);
+                }
+            } catch (e4) { /* nincs ilyen jelölés */ }
             setPhase('noHousehold');
             return;
         }
@@ -468,23 +493,11 @@ z.sync = {
     },
 
     // Közös tár létrehozása, a telefonon lévő adatok feltöltésével.
-    createHousehold: async function () {
-        try {
-            if (!navigator.onLine) return 'offline';
-            const ref = await addDoc(collection(S.db, 'households'), {
-                owner: S.user.uid, memberEmails: [email()], createdAt: serverTimestamp()
-            });
-            await setDoc(doc(S.db, 'memberIndex', email()), { hid: ref.id });
-            const all = JSON.parse(S.dotnet.invokeMethod('ExportAll'));
-            await writeEntries(ref.id, all);
-            connect(ref.id);
-            return null;
-        } catch (e) { return errCode(e); }
-    },
+    createHousehold: async function () { return await createOwnHousehold(false); },
 
     // Új felhasználó létrehozása a tulajdonos telefonjáról (a ZsebAppban nincs regisztráció). Külön Firebase-példánnyal
     // történik, így a tulajdonos bejelentkezve marad; az új fiók megerősítő e-mailt kap, majd tagként bekerül.
-    createUser: async function (name, mail, password) {
+    createUser: async function (name, mail, password, separate) {
         mail = (mail || '').trim().toLowerCase();
         if (!mail || !S.hid) return 'invalid';
         let existed = false;
@@ -500,8 +513,13 @@ z.sync = {
             else return errCode(e);
         }
         try {
-            await updateDoc(doc(S.db, 'households', S.hid), { memberEmails: arrayUnion(mail) });
-            await setDoc(doc(S.db, 'memberIndex', mail), { hid: S.hid });
+            if (separate) {
+                // Saját, külön ZsebApp: nem lesz a mi tagunk; az első belépésekor üres tár készül neki (findHousehold).
+                await setDoc(doc(S.db, 'selfOwners', mail), { hid: S.hid, by: email(), at: new Date().toISOString() });
+            } else {
+                await updateDoc(doc(S.db, 'households', S.hid), { memberEmails: arrayUnion(mail) });
+                await setDoc(doc(S.db, 'memberIndex', mail), { hid: S.hid });
+            }
         } catch (e) { return errCode(e); }
         return existed ? 'exists' : null;
     },

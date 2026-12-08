@@ -61,12 +61,57 @@
                             <button type="submit" class="btn">Határidő mentése</button>
                             <button type="button" class="btn primary" @onclick="NewReading">Új leolvasás</button>
                         </div>
+                        @if (Data.Settings.CustomMeters is not null)
+                        {
+                            <button type="button" class="link-btn danger" @onclick="() => DeleteMeter(m.Name)">Mérő törlése</button>
+                        }
                     </form>
                 }
             }
         </div>
 
-        @if (showForm)
+        @if (Data.Settings.CustomMeters is not null)
+        {
+            @if (MeterTypes.All.Count == 0 && !addingMeter)
+            {
+                <EmptyState IconName="gauge" Title="Még nincs mérőóra" Text="Vedd fel a mérőidet (pl. Gáz, Áram, Víz), utána rögzítheted a leolvasásokat és a diktálási határidőt." />
+            }
+            @if (addingMeter)
+            {
+                <form class="card form" @onsubmit="AddMeter">
+                    <p class="form-title">Új mérőóra</p>
+                    <div class="chips">
+                        @foreach (var k in MeterTypes.Kinds)
+                        {
+                            <button type="button" class="chip @(k.Label == mKind ? "selected" : null)" style="--chip:@k.Color"
+                                    @onclick="() => { mKind = k.Label; mUnit = k.Unit; if (string.IsNullOrWhiteSpace(mName)) mName = k.Label; }">@k.Label</button>
+                        }
+                    </div>
+                    <label class="field">
+                        <span>Megnevezés</span>
+                        <input class="input" placeholder="pl. Gáz, Áram – Ház, Víz – Kert" maxlength="40" @bind="mName" @bind:event="oninput" />
+                    </label>
+                    <label class="field">
+                        <span>Mértékegység</span>
+                        <input class="input small-input" placeholder="m³ / kWh" maxlength="8" @bind="mUnit" @bind:event="oninput" />
+                    </label>
+                    @if (mError is not null)
+                    {
+                        <p class="error">@mError</p>
+                    }
+                    <div class="btn-row">
+                        <button type="button" class="btn" @onclick="() => addingMeter = false">Mégse</button>
+                        <button type="submit" class="btn primary">Mentés</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <button type="button" class="btn block" @onclick="StartAddMeter">+ Mérőóra hozzáadása</button>
+            }
+        }
+
+        @if (showForm && MeterTypes.All.Count > 0)
         {
             <form class="card form" @onsubmit="Add">
                 <p class="form-title">Új leolvasás – @Type.Name</p>
@@ -99,7 +144,10 @@
             </form>
         }
 
-        @if (Rows.Count == 0)
+        @if (MeterTypes.All.Count == 0)
+        {
+        }
+        else if (Rows.Count == 0)
         {
             <div class="empty" style="color:@Type.Color">
                 <Icon Name="@Type.Icon" Size="40" />
@@ -178,7 +226,7 @@
 @code {
     private bool loaded;
     private bool showForm;
-    private string meter = MeterTypes.All[0].Name;
+    private string meter = MeterTypes.All.FirstOrDefault()?.Name ?? "";
 
     private string valueText = "";
     private DateOnly date = DateOnly.FromDateTime(DateTime.Now);
@@ -194,7 +242,51 @@
     protected override async Task OnInitializedAsync()
     {
         await Data.EnsureLoadedAsync();
+        if (!MeterTypes.All.Any(m => m.Name == meter)) meter = MeterTypes.All.FirstOrDefault()?.Name ?? "";
         loaded = true;
+    }
+
+    // ---------- Saját mérők (külön ZsebApp) ----------
+
+    private bool addingMeter;
+    private string mName = "";
+    private string mUnit = "m³";
+    private string mKind = "Gáz";
+    private string? mError;
+
+    private void StartAddMeter()
+    {
+        addingMeter = true;
+        mName = "";
+        mKind = MeterTypes.Kinds[0].Label;
+        mUnit = MeterTypes.Kinds[0].Unit;
+        mError = null;
+    }
+
+    private async Task AddMeter()
+    {
+        var name = mName.Trim();
+        if (name.Length == 0) { mError = "Add meg a mérő nevét."; return; }
+        if (MeterTypes.All.Any(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase))) { mError = "Ilyen nevű mérő már van."; return; }
+        var kind = MeterTypes.Kinds.FirstOrDefault(k => k.Label == mKind);
+        var list = Data.Settings.CustomMeters ??= [];
+        list.Add(new MeterDef { Name = name, Unit = mUnit.Trim(), Color = kind.Color ?? "#7a8a99", Icon = kind.Icon ?? "gauge" });
+        MeterTypes.SetCustom(list);
+        await Data.SaveSettingsAsync();
+        meter = name;
+        addingMeter = false;
+    }
+
+    private async Task DeleteMeter(string name)
+    {
+        if (Data.Settings.CustomMeters is not { } list) return;
+        list.RemoveAll(m => m.Name == name);
+        Data.Meters.RemoveAll(r => r.Meter == name);
+        MeterTypes.SetCustom(list);
+        await Data.SaveSettingsAsync();
+        await Data.SaveMetersAsync();
+        expanded = null;
+        meter = MeterTypes.All.FirstOrDefault()?.Name ?? "";
     }
 
     private MeterReading? LastOf(string name) =>

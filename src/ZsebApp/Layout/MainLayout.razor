@@ -130,7 +130,8 @@ else
         }
     }
 
-    private IEnumerable<string> VisibleTabs => Tabs.Where(Access.CanSeePath);
+    /// <summary>A külön (alap) ZsebAppban nincs Iskola fül.</summary>
+    private IEnumerable<string> VisibleTabs => Tabs.Where(t => Access.CanSeePath(t) && !(t == "iskola" && Data.Settings.Basic));
 
     private static string TabIcon(string t) => t switch
     {
@@ -193,7 +194,7 @@ else
         PushReadOnlyList();
         var first = (currentPath ?? "").Split('?', '#')[0].Trim('/').Split('/')[0];
         if (first == "index.html") first = "";
-        if (!Access.CanSeePath(first))
+        if (!Access.CanSeePath(first) || (first == "iskola" && Data.Settings.Basic))
         {
             var target = VisibleTabs.FirstOrDefault();
             if (target is not null) Nav.NavigateTo(target);

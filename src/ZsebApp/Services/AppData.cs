@@ -59,6 +59,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         Settings.MeterDeadlines ??= [];
         Settings.MemberAccess ??= [];
         Settings.Reminders ??= [];
+        MeterTypes.SetCustom(Settings.CustomMeters);
         await store.RemoveAsync(CurrentTodoGroupKey);   // régi verzióból maradt
 
         // Fix tételek: első indításkor (vagy teljes törlés után) az alapértelmezett lista.
@@ -291,6 +292,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             incoming.MemberAccess ??= [];
             incoming.Reminders ??= [];
             Settings = incoming;
+            MeterTypes.SetCustom(Settings.CustomMeters);
         }
         var result = JsonSerializer.Serialize(Settings, AppJsonContext.Default.AppSettings);
         _ = store.SetRawAsync(SettingsKey, result);
@@ -405,6 +407,33 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         return SaveSettingsAsync();
     }
 
+    /// <summary>
+    /// Új, külön ZsebApp (a tulajdonos „saját ZsebApp”-ként hozta létre a fiókot): nulláról indul – nincs fix számlatétel,
+    /// saját (üres) mérőlista, nincs Iskola és bank kapcsolat. A JS a közös tár létrehozása előtt hívja (szinkron).
+    /// </summary>
+    public void PrepareNewHousehold()
+    {
+        Todos = []; Notes = []; Expenses = []; Bills = []; Meters = []; Bank = [];
+        BillTemplates = [];
+        Settings = new AppSettings { Basic = true, CustomMeters = [] };
+        MeterTypes.SetCustom(Settings.CustomMeters);
+        _ = SaveAllLocalAsync();
+        TodosChanged?.Invoke();
+        Changed?.Invoke();
+    }
+
+    private async Task SaveAllLocalAsync()
+    {
+        await store.SetRawAsync(TodosKey, JsonSerializer.Serialize(Todos, AppJsonContext.Default.ListTodoItem));
+        await store.SetRawAsync(NotesKey, JsonSerializer.Serialize(Notes, AppJsonContext.Default.ListNote));
+        await store.SetRawAsync(ExpensesKey, JsonSerializer.Serialize(Expenses, AppJsonContext.Default.ListExpense));
+        await store.SetRawAsync(BillsKey, JsonSerializer.Serialize(Bills, AppJsonContext.Default.ListBill));
+        await store.SetRawAsync(MetersKey, JsonSerializer.Serialize(Meters, AppJsonContext.Default.ListMeterReading));
+        await store.SetRawAsync(BankKey, JsonSerializer.Serialize(Bank, AppJsonContext.Default.ListBankEntry));
+        await store.SetRawAsync(BillTemplatesKey, JsonSerializer.Serialize(BillTemplates, AppJsonContext.Default.ListBillTemplate));
+        await store.SetRawAsync(SettingsKey, JsonSerializer.Serialize(Settings, AppJsonContext.Default.AppSettings));
+    }
+
     // ---------- Mentés / visszaállítás ----------
 
     /// <summary>Adatmentés: teendők, jegyzetek, kiadások, számlák, mérőórák.</summary>
@@ -451,6 +480,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             if (backup.Settings is not null)
             {
                 Settings = backup.Settings;
+                MeterTypes.SetCustom(Settings.CustomMeters);
                 Settings.TodoGroups ??= [];
                 Settings.BankAliases ??= [];
                 await SaveSettingsAsync();

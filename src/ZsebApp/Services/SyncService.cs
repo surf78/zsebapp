@@ -85,6 +85,10 @@ public sealed class SyncService(IJSRuntime js, AppData data) : IDisposable
     /// <summary>Már tudjuk, be van-e állítva a közös tár és mi az állapota (addig a MainLayout csak „Betöltés…”-t mutat).</summary>
     public bool Ready { get; private set; }
 
+    /// <summary>Új, külön ZsebApp létrehozása előtt (JS): nulláról induló helyi adatok.</summary>
+    [JSInvokable]
+    public void PrepareNewHousehold() => data.PrepareNewHousehold();
+
     [JSInvokable]
     public void OnSyncState(string json)
     {
@@ -232,7 +236,7 @@ public sealed class SyncService(IJSRuntime js, AppData data) : IDisposable
     public Task<string?> CreateHouseholdAsync() => Call("zseb.sync.createHousehold");
     public Task<string?> AddMemberAsync(string email) => Call("zseb.sync.addMember", email);
     /// <summary>Új fiók létrehozása (a tulajdonos, külön Firebase-példánnyal – ő bejelentkezve marad) és tagként felvétele. "exists" = már volt fiók, csak tag lett.</summary>
-    public Task<string?> CreateUserAsync(string name, string email, string password) => Call("zseb.sync.createUser", name, email, password);
+    public Task<string?> CreateUserAsync(string name, string email, string password, bool separate) => Call("zseb.sync.createUser", name, email, password, separate);
     public Task<string?> RemoveMemberAsync(string email) => Call("zseb.sync.removeMember", email);
     public Task<string?> SetSmsSecretAsync(string? secret) => Call("zseb.sync.setSmsSecret", secret);
     /// <summary>A közelgő határidők másolata a háztartás „remind” dokumentumába – ebből küld e-mailt a Google Apps Script.</summary>

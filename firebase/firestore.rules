@@ -33,6 +33,13 @@ service cloud.firestore {
       allow delete: if signedIn() && (mail == myEmail() || canWrite(resource.data.hid));
     }
 
+    // „Saját, külön ZsebApp” jelölés: a tulajdonos hozza létre egy új fióknak; az az első belépéskor
+    // saját, üres közös tárat kap (és törli a jelölést). Csak egy háztartás tulajdonosa írhatja.
+    match /selfOwners/{mail} {
+      allow get, delete: if signedIn() && mail == myEmail();
+      allow create, update: if signedIn() && household(request.resource.data.hid).owner == request.auth.uid;
+    }
+
     // A KRÉTA refresh token (kreta-sync): kliensről soha nem olvasható / írható.
     match /kreta_private/{doc} {
       allow read, write: if false;
