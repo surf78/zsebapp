@@ -187,6 +187,9 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
     /// a memóriában végzett módosítás visszaáll a tárolt állapotra.</summary>
     public bool ReadOnly { get; set; }
 
+    /// <summary>Helyi mentés történt (pl. a határidő-emlékeztetők listájának frissítéséhez).</summary>
+    public event Action? Saved;
+
     /// <summary>Csak olvasási jog miatt elutasított mentés.</summary>
     public event Action? WriteBlocked;
 
@@ -201,6 +204,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         }
         var json = JsonSerializer.Serialize(value, typeInfo);
         await store.SetRawAsync(key, json);
+        Saved?.Invoke();
         if (SyncActive)
             await js.InvokeVoidAsync("zseb.sync.push", SyncName(key), json);
     }

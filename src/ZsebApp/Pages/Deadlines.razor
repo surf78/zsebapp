@@ -320,30 +320,6 @@
         await MirrorAsync();
     }
 
-    /// <summary>Az el nem végzett alkalmak (elmúlt 60 nap + következő 2 hét) a Google Apps Scriptnek: a lejárat előtti
-    /// 3. naptól minden nap e-mail megy, amíg „Elvégezve” nem lesz.</summary>
-    private async Task MirrorAsync()
-    {
-        if (!Sync.State.Connected || Data.ReadOnly) return;
-        try
-        {
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            var items = Data.Settings.Reminders
-                .SelectMany(r => ReminderRepeat.Occurrences(r, today.AddDays(-60), today.AddDays(14)).Where(d => !r.IsDone(d)).Select(d => (r, d)))
-                .Select(x => new Dictionary<string, string>
-                {
-                    ["id"] = x.r.Id.ToString("N"),
-                    ["t"] = x.r.Title,
-                    ["d"] = x.d.ToString("yyyy-MM-dd"),
-                    ["n"] = x.r.Note,
-                    ["a"] = x.r.Amount is > 0 ? Fmt.Ft(x.r.Amount.Value) : "",
-                }).ToList();
-            var json = System.Text.Json.JsonSerializer.Serialize(items, AppJsonContext.Default.ListDictionaryStringString);
-            await Sync.SetRemindersAsync(json);
-        }
-        catch
-        {
-            // Nem kritikus: az e-mail ilyenkor elmarad, az app jelzése működik.
-        }
-    }
+    /// <summary>Az e-mailes lista frissítését a MainLayout végzi központilag (<see cref="DeadlineMirror"/>, minden mentés után).</summary>
+    private static Task MirrorAsync() => Task.CompletedTask;
 }

@@ -148,12 +148,14 @@ else
         Sync.StateChanged += OnAccessMaybeChanged;
         Data.Changed += OnAccessMaybeChanged;
         Data.WriteBlocked += OnWriteBlocked;
+        Data.Saved += ScheduleMirror;
         UpdateAccess();
     }
 
     private void OnAccessMaybeChanged() => InvokeAsync(() =>
     {
         UpdateAccess();
+        ScheduleMirror();
         StateHasChanged();   // a Határidők jelvénye is frissüljön
     });
 
@@ -164,6 +166,37 @@ else
     });
 
     private string? lastReadOnlySent;
+
+    // ---------- E-mailes emlékeztetők listája (Határidők + számlák + mérőóra-diktálás) ----------
+
+    private string? lastMirror;
+    private CancellationTokenSource? mirrorCts;
+
+    /// <summary>Változás után (kis késleltetéssel) frissíti az Apps Script által olvasott listát – csak ha változott.</summary>
+    private void ScheduleMirror()
+    {
+        mirrorCts?.Cancel();
+        mirrorCts = new CancellationTokenSource();
+        var token = mirrorCts.Token;
+        _ = Task.Delay(1500, token).ContinueWith(t =>
+        {
+            if (t.IsCanceled) return;
+            _ = InvokeAsync(async () =>
+            {
+                if (!Sync.State.Connected || Data.ReadOnly || string.IsNullOrEmpty(Sync.State.SmsSecret)) return;
+                try
+                {
+                    var json = DeadlineMirror.Build(Data, DateOnly.FromDateTime(DateTime.Today));
+                    if (json == lastMirror) return;
+                    if (await Sync.SetRemindersAsync(json) is null) lastMirror = json;
+                }
+                catch
+                {
+                    // Nem kritikus: az e-mail ilyenkor elmarad, az app jelzése működik.
+                }
+            });
+        }, TaskScheduler.Default);
+    }
 
     /// <summary>A tulajdonos telefonja a csak olvasási listát a háztartás dokumentumába is beírja (Firestore szabályok).</summary>
     private void PushReadOnlyList()
@@ -357,6 +390,7 @@ else
         Sync.StateChanged -= OnAccessMaybeChanged;
         Data.Changed -= OnAccessMaybeChanged;
         Data.WriteBlocked -= OnWriteBlocked;
+        Data.Saved -= ScheduleMirror;
         toastCts?.Cancel();
         try
         {
