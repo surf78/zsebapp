@@ -1370,3 +1370,39 @@ button.day-head:active { opacity: 0.7; }
 .app.readonly .add-group-btn { display: none !important; }
 /* A sor címe maradjon sötét – csak a határidő-felirat színes. */
 .deadline-row.due-soon, .deadline-row.overdue, .deadline-row.done { color: var(--text); font-weight: inherit; }
+
+/* ---------- Barátok: ki mikor ér rá ---------- */
+.tabbar:has(> .tab:nth-child(7)) .tab span { font-size: 9.5px; }
+.friends-best { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.friends-best-label { font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+.friends-best-day { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--glass-strong); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.friends-best-day span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.friends-best-day.all { border: 2px solid var(--paid); }
+.friends-best-day.all span { color: var(--paid); }
+.friends-cal { padding: 10px; margin-bottom: 12px; }
+.friends-week, .friends-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.friends-week span { text-align: center; font-size: 11.5px; font-weight: 800; color: var(--muted); padding-bottom: 4px; }
+.friends-cell { min-height: 52px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--glass-strong); color: var(--text); font: inherit; padding: 3px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+.friends-cell.empty { background: transparent; border: 0; cursor: default; }
+.friends-cell.past { opacity: 0.55; }
+.friends-cell.today .friends-num { background: var(--accent); color: #fff; border-radius: 999px; padding: 0 6px; }
+.friends-cell.yes { background: rgba(19, 132, 61, 0.22); }
+.friends-cell.maybe { background: rgba(230, 150, 0, 0.25); }
+.friends-cell.all { border: 2px solid var(--paid); box-shadow: 0 0 0 2px rgba(19, 132, 61, 0.25); }
+.friends-cell.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.friends-num { font-size: 13px; font-weight: 800; }
+.friends-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.friends-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 999px; font-size: 9px; font-weight: 800; color: #fff; background: #7a8a99; }
+.friends-dot.yes { background: var(--paid); }
+.friends-dot.maybe { background: #e09000; }
+.friends-dot.more { background: var(--muted); }
+.friends-legend { display: flex; gap: 12px; justify-content: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.friends-legend .lg { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 3px; vertical-align: middle; }
+.lg.yes { background: var(--paid); } .lg.maybe { background: #e09000; } .lg.all { border: 2px solid var(--paid); }
+.friends-day { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.friends-seg .seg { font-size: 13px; }
+.friends-seg .seg.yes.selected { background: var(--paid-grad); color: #fff; }
+.friends-seg .seg.maybe.selected { background: #e09000; color: #fff; }
+.friends-seg .seg.no.selected { background: var(--unpaid-grad); color: #fff; }
+.friends-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.friends-people li { display: flex; align-items: center; gap: 8px; }

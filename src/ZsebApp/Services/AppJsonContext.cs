@@ -25,4 +25,6 @@ namespace ZsebApp.Services;
 [JsonSerializable(typeof(List<Dictionary<string, string>>))]
 [JsonSerializable(typeof(SyncState))]
 [JsonSerializable(typeof(IskolaData))]
+[JsonSerializable(typeof(List<FriendAvail>))]
+[JsonSerializable(typeof(FriendAvail))]
 public sealed partial class AppJsonContext : JsonSerializerContext;

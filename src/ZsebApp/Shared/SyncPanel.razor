@@ -1,6 +1,7 @@
 @* Közös használat: bejelentkezés, közös tár létrehozása, tagok kezelése, szinkron állapota. *@
 @implements IDisposable
 @inject SyncService Sync
+@inject AppData Data
 
 @if (!LoginOnly)
 {
@@ -83,14 +84,18 @@
                 <div class="new-user">
                     <span class="field-label">Új felhasználó</span>
                     <div class="segmented user-kind" role="radiogroup" aria-label="Felhasználó fajtája">
-                        <button type="button" role="radio" aria-checked="@(!newSeparate ? "true" : "false")"
-                                class="seg @(!newSeparate ? "selected" : null)" @onclick="() => newSeparate = false">Családtag</button>
-                        <button type="button" role="radio" aria-checked="@(newSeparate ? "true" : "false")"
-                                class="seg @(newSeparate ? "selected" : null)" @onclick="() => newSeparate = true">Saját, külön ZsebApp</button>
+                        @foreach (var (k, label) in Kinds)
+                        {
+                            <button type="button" role="radio" aria-checked="@(newKind == k ? "true" : "false")"
+                                    class="seg @(newKind == k ? "selected" : null)" @onclick="() => newKind = k">@label</button>
+                        }
                     </div>
-                    <p class="form-note">@(newSeparate
-                        ? "Külön, üres ZsebAppot kap: a ti adataitokat nem látja, ti sem az övét. Ő lesz benne az admin, és ugyanígy hozhat létre felhasználókat a saját családjának."
-                        : "Tag lesz a ti közös tárotokban: látja az adataitokat (amit a Jogosultságoknál engedsz).")</p>
+                    <p class="form-note">@(newKind switch
+                    {
+                        "separate" => "Külön, üres ZsebAppot kap: a ti adataitokat nem látja, ti sem az övét. Ő lesz benne az admin, és ugyanígy hozhat létre felhasználókat a saját családjának.",
+                        "friend" => "Barát: tag lesz, de kezdetben csak a Barátok fület látja (ki mikor ér rá). Később a Jogosultságoknál bármelyik fület megengedheted neki.",
+                        _ => "Tag lesz a ti közös tárotokban: látja az adataitokat (amit a Jogosultságoknál engedsz).",
+                    })</p>
                     <input class="input" placeholder="Név (pl. Izabella)" autocomplete="off" @bind="newName" @bind:event="oninput" />
                     <input class="input" type="email" placeholder="E-mail cím" inputmode="email" autocapitalize="off" autocomplete="off"
                            @bind="newMember" @bind:event="oninput" />
@@ -127,7 +132,11 @@
     private string newMember = "";
     private string newName = "";
     private string newPassword = "";
-    private bool newSeparate;
+    /// <summary>family | friend | separate</summary>
+    private string newKind = "family";
+
+    private static readonly (string Key, string Label)[] Kinds =
+        [("family", "Családtag"), ("friend", "Barát"), ("separate", "Saját ZsebApp")];
     private string? error;
     private string? info;
 
@@ -198,14 +207,30 @@
         if (newPassword.Trim().Length < 6) { error = SyncText.ErrorMessage("auth/weak-password"); return Task.CompletedTask; }
         return Run(async () =>
         {
-            var separate = newSeparate;
+            var separate = newKind == "separate";
+            var friend = newKind == "friend";
             var r = await Sync.CreateUserAsync(newName.Trim(), mail, newPassword.Trim(), separate);
+            if (friend && r is null or "exists")
+            {
+                // Barát: kezdetben csak a Barátok fület látja (a többit a Jogosultságoknál lehet megengedni).
+                var a = Data.Settings.MemberAccess.FirstOrDefault(x => string.Equals(x.Email, mail, StringComparison.OrdinalIgnoreCase));
+                if (a is null) { a = new MemberAccess { Email = mail }; Data.Settings.MemberAccess.Add(a); }
+                a.ReadOnly = false;
+                a.HiddenTabs = AppTabs.Hideable.Select(t => t.Key).Where(k => k != "baratok").ToList();
+                await Data.SaveSettingsAsync();
+            }
             if (r is "exists")
             {
                 newMember = newName = newPassword = "";
                 info = separate
                     ? "Ehhez a címhez már volt fiók – a saját jelszavával belépve saját, üres ZsebAppot kap (ha még nem tagja egy másiknak)."
                     : "Ehhez a címhez már volt fiók – tagként hozzáadtam, a saját jelszavával tud belépni.";
+                return null;
+            }
+            if (r is null && friend)
+            {
+                info = $"Kész: {mail} barátként létrehozva. Kapott egy megerősítő e-mailt; belépés után csak a Barátok fület látja – a Jogosultságoknál többet is engedhetsz neki.";
+                newMember = newName = newPassword = "";
                 return null;
             }
             if (r is null)

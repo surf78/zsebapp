@@ -62,9 +62,9 @@ service cloud.firestore {
 
       match /{coll}/{id} {
         allow read: if isMember(hid)
-          && coll in ['todos', 'notes', 'expenses', 'bills', 'billtemplates', 'meters', 'bank', 'settings'];
+          && coll in ['todos', 'notes', 'expenses', 'bills', 'billtemplates', 'meters', 'bank', 'settings', 'friends'];
         allow write: if canWrite(hid)
-          && coll in ['todos', 'notes', 'expenses', 'bills', 'billtemplates', 'meters', 'bank', 'settings'];
+          && coll in ['todos', 'notes', 'expenses', 'bills', 'billtemplates', 'meters', 'bank', 'settings', 'friends'];
       }
 
       // Banki SMS a Parancsokból (bejelentkezés nélkül): csak a háztartás titkos kulcsával lehet beküldeni,

@@ -89,7 +89,7 @@ else
 
 @code {
     /// <summary>A fülek sorrendje (húzásos lapozáshoz).</summary>
-    private static readonly string[] Tabs = ["", "hataridok", "kiadasok", "szamlak", "iskola", "beallitasok"];
+    private static readonly string[] Tabs = ["", "hataridok", "kiadasok", "szamlak", "iskola", "baratok", "beallitasok"];
 
     private string? currentPath;
     private string? animClass;
@@ -135,12 +135,12 @@ else
 
     private static string TabIcon(string t) => t switch
     {
-        "" => "list", "hataridok" => "bell", "kiadasok" => "wallet", "szamlak" => "receipt", "iskola" => "school", _ => "gear",
+        "" => "list", "hataridok" => "bell", "kiadasok" => "wallet", "szamlak" => "receipt", "iskola" => "school", "baratok" => "users", _ => "gear",
     };
 
     private static string TabLabel(string t) => t switch
     {
-        "" => "Teendők", "hataridok" => "Határidők", "kiadasok" => "Kiadások", "szamlak" => "Számlák", "iskola" => "Iskola", _ => "Beállítások",
+        "" => "Teendők", "hataridok" => "Határidők", "kiadasok" => "Kiadások", "szamlak" => "Számlák", "iskola" => "Iskola", "baratok" => "Barátok", _ => "Beállítások",
     };
 
     protected override void OnInitialized()

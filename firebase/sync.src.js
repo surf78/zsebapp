@@ -24,7 +24,9 @@ import {
     arrayUnion, arrayRemove
 } from 'firebase/firestore';
 
-const KEYS = ['todos', 'notes', 'expenses', 'bills', 'billtemplates', 'meters', 'bank', 'settings'];
+const KEYS = ['todos', 'notes', 'expenses', 'bills', 'billtemplates', 'meters', 'bank', 'settings', 'friends'];
+// Újabb listák: ha a Firestore-szabály még nem engedi (nincs közzétéve), csak ezek maradnak ki – a többi szinkron működik.
+const OPTIONAL_KEYS = ['friends'];
 const HID_KEY = 'zseb.sync.hid';
 
 const z = window.zseb = window.zseb || {};
@@ -210,7 +212,15 @@ function connect(hid) {
             }
             report();
             processInbox();
-        }, err => onListenError(err)));
+        }, err => {
+            if (OPTIONAL_KEYS.indexOf(key) >= 0 && err && err.code === 'permission-denied') {
+                console.warn('ZsebApp sync: a(z) ' + key + ' listát a szabályok még nem engedik (tedd közzé a firestore.rules-t).');
+                k.live = true; k.pending = false;
+                report();
+                return;
+            }
+            onListenError(err);
+        }));
     });
 }
 

@@ -20,6 +20,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
     private const string BillTemplatesKey = "zseb.billtemplates";
     private const string MetersKey = "zseb.meters";
     private const string BankKey = "zseb.bank";
+    private const string FriendsKey = "zseb.friends";
     private const string SettingsKey = "zseb.settings";
 
     private Task? _loading;
@@ -32,6 +33,8 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
     public List<MeterReading> Meters { get; private set; } = [];
     /// <summary>Bank napló: a K&amp;H SMS-ekből (lásd <see cref="AddBankSmsAsync"/>).</summary>
     public List<BankEntry> Bank { get; private set; } = [];
+    /// <summary>Barátok fül: ki mikor ér rá.</summary>
+    public List<FriendAvail> Friends { get; private set; } = [];
     public AppSettings Settings { get; private set; } = new();
 
     /// <summary>Jelez, ha a teendők máshonnan (pl. a lebegő mikrofon gombról) változtak.</summary>
@@ -53,6 +56,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         Bills = await store.GetAsync(BillsKey, AppJsonContext.Default.ListBill) ?? [];
         Meters = await store.GetAsync(MetersKey, AppJsonContext.Default.ListMeterReading) ?? [];
         Bank = await store.GetAsync(BankKey, AppJsonContext.Default.ListBankEntry) ?? [];
+        Friends = await store.GetAsync(FriendsKey, AppJsonContext.Default.ListFriendAvail) ?? [];
         Settings = await store.GetAsync(SettingsKey, AppJsonContext.Default.AppSettings) ?? new();
         Settings.TodoGroups ??= [];
         Settings.BankAliases ??= [];
@@ -180,6 +184,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
     public Task SaveBillTemplatesAsync() => SaveAsync(BillTemplatesKey, BillTemplates, AppJsonContext.Default.ListBillTemplate);
     public Task SaveMetersAsync() => SaveAsync(MetersKey, Meters, AppJsonContext.Default.ListMeterReading);
     public Task SaveBankAsync() => SaveAsync(BankKey, Bank, AppJsonContext.Default.ListBankEntry);
+    public Task SaveFriendsAsync() => SaveAsync(FriendsKey, Friends, AppJsonContext.Default.ListFriendAvail);
     public Task SaveSettingsAsync() => SaveAsync(SettingsKey, Settings, AppJsonContext.Default.AppSettings);
 
     /// <summary>Mentés a telefonra, és (ha van kapcsolat) a változások kiírása a közös tárba.</summary>
@@ -227,6 +232,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         ["billtemplates"] = JsonSerializer.Serialize(BillTemplates, AppJsonContext.Default.ListBillTemplate),
         ["meters"] = JsonSerializer.Serialize(Meters, AppJsonContext.Default.ListMeterReading),
         ["bank"] = JsonSerializer.Serialize(Bank, AppJsonContext.Default.ListBankEntry),
+        ["friends"] = JsonSerializer.Serialize(Friends, AppJsonContext.Default.ListFriendAvail),
         ["settings"] = JsonSerializer.Serialize(Settings, AppJsonContext.Default.AppSettings),
     }, AppJsonContext.Default.DictionaryStringString);
 
@@ -246,6 +252,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
             "billtemplates" => Apply(BillTemplatesKey, json, BillTemplates, x => BillTemplates = x, t => t.Id, AppJsonContext.Default.ListBillTemplate),
             "meters" => Apply(MetersKey, json, Meters, x => Meters = x, t => t.Id, AppJsonContext.Default.ListMeterReading),
             "bank" => Apply(BankKey, json, Bank, x => Bank = x, t => t.Id, AppJsonContext.Default.ListBankEntry),
+            "friends" => Apply(FriendsKey, json, Friends, x => Friends = x, t => t.Id, AppJsonContext.Default.ListFriendAvail),
             "settings" => ApplySettings(json),
             _ => json,
         };
@@ -417,7 +424,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
     /// </summary>
     public void PrepareNewHousehold()
     {
-        Todos = []; Notes = []; Expenses = []; Bills = []; Meters = []; Bank = [];
+        Todos = []; Notes = []; Expenses = []; Bills = []; Meters = []; Bank = []; Friends = [];
         BillTemplates = [];
         Settings = new AppSettings { Basic = true, CustomMeters = [] };
         MeterTypes.SetCustom(Settings.CustomMeters);
@@ -434,6 +441,7 @@ public sealed class AppData(LocalStore store, IJSRuntime js)
         await store.SetRawAsync(BillsKey, JsonSerializer.Serialize(Bills, AppJsonContext.Default.ListBill));
         await store.SetRawAsync(MetersKey, JsonSerializer.Serialize(Meters, AppJsonContext.Default.ListMeterReading));
         await store.SetRawAsync(BankKey, JsonSerializer.Serialize(Bank, AppJsonContext.Default.ListBankEntry));
+        await store.SetRawAsync(FriendsKey, JsonSerializer.Serialize(Friends, AppJsonContext.Default.ListFriendAvail));
         await store.SetRawAsync(BillTemplatesKey, JsonSerializer.Serialize(BillTemplates, AppJsonContext.Default.ListBillTemplate));
         await store.SetRawAsync(SettingsKey, JsonSerializer.Serialize(Settings, AppJsonContext.Default.AppSettings));
     }

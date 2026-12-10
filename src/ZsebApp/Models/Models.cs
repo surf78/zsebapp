@@ -406,6 +406,7 @@ public static class AppTabs
         ("kiadasok", "Kiadások", "kiadasok"),
         ("szamlak", "Számlák", "szamlak"),
         ("iskola", "Iskola", "iskola"),
+        ("baratok", "Barátok", "baratok"),
     ];
 }
 
@@ -484,4 +485,22 @@ public static class ReminderRepeat
                 break;
         }
     }
+}
+
+/// <summary>Barátok fül: egy ember egy napra vonatkozó jelölése (ráér / talán). Azonosító = e-mail + nap (stabil).</summary>
+public sealed class FriendAvail
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Email { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>"yyyy-MM-dd"</summary>
+    public string Day { get; set; } = "";
+    /// <summary><see cref="FriendStates"/>: yes | maybe.</summary>
+    public string State { get; set; } = FriendStates.Yes;
+}
+
+public static class FriendStates
+{
+    public const string Yes = "yes";
+    public const string Maybe = "maybe";
 }
