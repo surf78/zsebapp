@@ -451,13 +451,39 @@
                 }
 
                 <button type="submit" class="btn primary block">Mentés</button>
-                <div class="btn-row">
-                    @if (editing is not null)
+                @{
+                    var tpl = fromTemplate ?? (editing?.TemplateId is { } tid ? Data.BillTemplates.FirstOrDefault(x => x.Id == tid) : null);
+                }
+                @if (tpl is not null)
+                {
+                    @* Fix tétel: törölhető csak ebből a hónapból, vagy maga a fix tétel (minden hónapból). *@
+                    @if (confirmTplDelete)
                     {
-                        <button type="button" class="btn danger" @onclick="DeleteEditing">Törlés</button>
+                        <p class="error">A(z) „@tpl.Name” fix tétel minden hónapból eltűnik (a már rögzített, régi számlák megmaradnak). Biztosan?</p>
+                        <div class="btn-row">
+                            <button type="button" class="btn" @onclick="() => confirmTplDelete = false">Mégse</button>
+                            <button type="button" class="btn danger" @onclick="() => DeleteTemplateEverywhere(tpl)">Igen, törlöm</button>
+                        </div>
                     }
-                    <button type="button" class="btn" @onclick="CloseEditor">Mégse</button>
-                </div>
+                    else
+                    {
+                        <div class="btn-row">
+                            <button type="button" class="btn danger" @onclick="() => SkipThisMonth(tpl)">Törlés ebből a hónapból</button>
+                            <button type="button" class="btn danger" @onclick="() => confirmTplDelete = true">Fix tétel törlése</button>
+                        </div>
+                        <button type="button" class="btn block" @onclick="CloseEditor">Mégse</button>
+                    }
+                }
+                else
+                {
+                    <div class="btn-row">
+                        @if (editing is not null)
+                        {
+                            <button type="button" class="btn danger" @onclick="DeleteEditing">Törlés</button>
+                        }
+                        <button type="button" class="btn" @onclick="CloseEditor">Mégse</button>
+                    </div>
+                }
             </form>
         </text>;
 
@@ -492,6 +518,7 @@
         editing = null;
         fromTemplate = null;
         inlineKey = null;
+        confirmTplDelete = false;
         fGroup = group ?? BillDefaults.OtherGroup;
         fNewGroupMode = false;
         fNewGroup = "";
@@ -604,6 +631,31 @@
             }
         }
         await Data.SaveBillsAsync();
+        CloseEditor();
+    }
+
+    private bool confirmTplDelete;
+
+    /// <summary>Fix tétel törlése csak ebből a hónapból: a rögzített számla is törlődik, és a hónap kimarad.</summary>
+    private async Task SkipThisMonth(BillTemplate t)
+    {
+        var month = editing?.EffectiveMonth ?? fMonth;
+        if (editing is not null) Data.Bills.Remove(editing);
+        t.SkipMonths ??= [];
+        if (!t.SkipMonths.Contains(month)) t.SkipMonths.Add(month);
+        await Data.SaveBillsAsync();
+        await Data.SaveBillTemplatesAsync();
+        CloseEditor();
+    }
+
+    /// <summary>A fix tétel törlése minden hónapból (az e havi rögzített számlával együtt).</summary>
+    private async Task DeleteTemplateEverywhere(BillTemplate t)
+    {
+        if (editing is not null) Data.Bills.Remove(editing);
+        Data.BillTemplates.Remove(t);
+        confirmTplDelete = false;
+        await Data.SaveBillsAsync();
+        await Data.SaveBillTemplatesAsync();
         CloseEditor();
     }
 

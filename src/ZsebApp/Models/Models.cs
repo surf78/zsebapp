@@ -148,6 +148,8 @@ public sealed class BillTemplate
     public string Name { get; set; } = "";
     /// <summary>Alapértelmezett összeg (pl. rendszeres utalásnál); null, ha havonta változik.</summary>
     public int? DefaultAmount { get; set; }
+    /// <summary>Hónapok ("2026-12"), amelyekben ez a fix tétel nem jelenik meg (törölve csak abból a hónapból).</summary>
+    public List<string>? SkipMonths { get; set; }
     /// <summary>A határidő napja a hónapban (1–31); null, ha nincs megadva.</summary>
     public int? DueDay { get; set; }
 }

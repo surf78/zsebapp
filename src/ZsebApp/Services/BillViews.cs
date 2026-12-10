@@ -110,7 +110,7 @@ public static class BillViews
                 used.Add(bill.Id);
                 rows.Add(FromBill(bill) with { Template = t });
             }
-            else
+            else if (t.SkipMonths?.Contains(monthKey) != true)
             {
                 rows.Add(new BillRow(null, t, t.Group, t.Name, t.DefaultAmount ?? 0, false, CarriedDueDate(bills, t, monthKey)));
             }
