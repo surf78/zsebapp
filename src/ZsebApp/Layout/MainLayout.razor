@@ -168,12 +168,21 @@ else
     private string? lastReadOnlySent;
 
     /// <summary>A Barátok fület látó tagok (a tulajdonos mindig; a többiek, ha nincs elrejtve náluk).</summary>
-    private List<string> FriendEmails() =>
-        Sync.State.Members
-            .Where(m => !(Data.Settings.MemberAccess ?? []).Any(a => string.Equals(a.Email, m, StringComparison.OrdinalIgnoreCase)
-                && (a.HiddenTabs ?? []).Contains("baratok")))
+    private List<string> FriendEmails()
+    {
+        var owner = Data.Settings.OwnerEmail ?? (Sync.State.IsOwner ? Sync.State.Email : null);
+        return Sync.State.Members
+            .Where(m => string.Equals(m, owner, StringComparison.OrdinalIgnoreCase) || SeesFriends(m))
             .Select(m => m.Trim().ToLowerInvariant())
             .ToList();
+    }
+
+    private bool SeesFriends(string email)
+    {
+        var a = (Data.Settings.MemberAccess ?? []).FirstOrDefault(x => string.Equals(x.Email, email, StringComparison.OrdinalIgnoreCase))
+            ?? new MemberAccess { Email = email };
+        return !a.EffectiveHidden().Contains("baratok");
+    }
 
     // ---------- E-mailes emlékeztetők listája (Határidők + számlák + mérőóra-diktálás) ----------
 
@@ -210,6 +219,12 @@ else
     private void PushReadOnlyList()
     {
         if (!Sync.State.Connected || !Sync.State.IsOwner) return;
+        var me = Sync.State.Email?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(me) && Data.Settings.OwnerEmail != me)
+        {
+            Data.Settings.OwnerEmail = me;
+            _ = InvokeAsync(() => Data.SaveSettingsAsync());
+        }
         var list = (Data.Settings.MemberAccess ?? [])
             .Where(m => m.ReadOnly && Sync.State.Members.Any(x => string.Equals(x, m.Email, StringComparison.OrdinalIgnoreCase)))
             .Select(m => m.Email.Trim().ToLowerInvariant())

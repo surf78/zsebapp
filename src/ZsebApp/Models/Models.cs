@@ -204,6 +204,9 @@ public sealed class AppSettings
     /// <summary>Izabella Google Maps helymegosztási linkje (Iskola → „Izabella helye” gomb). Csak a közös tárban van, a repóban nem.</summary>
     public string? LocationLink { get; set; }
 
+    /// <summary>A közös tár tulajdonosának e-mail címe (a tulajdonos telefonja írja be; a barát-értesítőkhöz).</summary>
+    public string? OwnerEmail { get; set; }
+
     /// <summary>Határidők / emlékeztetők (Határidők fül). Régi beállításokban nincs – üres lista.</summary>
     public List<Reminder> Reminders { get; set; } = [];
 
@@ -396,6 +399,33 @@ public sealed class MemberAccess
     public string Email { get; set; } = "";
     public bool ReadOnly { get; set; }
     public List<string> HiddenTabs { get; set; } = [];
+
+    /// <summary>
+    /// A fülek, amelyekről a tulajdonos már döntött ennél a tagnál. Ami nincs benne (később jött új fül, pl. Barátok),
+    /// az alapból REJTETT – a tulajdonosnak kell bekapcsolnia. null = régi mentés (a Barátok előtti fülek).
+    /// </summary>
+    public List<string>? KnownTabs { get; set; }
+
+    private static readonly string[] LegacyKnown = ["teendok", "hataridok", "jegyzetek", "kiadasok", "szamlak", "iskola"];
+
+    /// <summary>A ténylegesen rejtett fülek: a kifejezetten elrejtettek + az új, még nem engedélyezett fülek.</summary>
+    public List<string> EffectiveHidden()
+    {
+        var hidden = (HiddenTabs ?? []).Select(t => t == "jegyzetek" ? "hataridok" : t).ToList();
+        var known = KnownTabs ?? new List<string>(LegacyKnown);
+        // Régi „Barát” tag: minden más fül kifejezetten rejtve volt, csak a Barátok látszott.
+        if (KnownTabs is null && LegacyKnown.Where(k => k != "jegyzetek").All(hidden.Contains)) known.Add("baratok");
+        return hidden
+            .Concat(AppTabs.Hideable.Select(t => t.Key).Where(k => !known.Contains(k)))
+            .Distinct().ToList();
+    }
+
+    /// <summary>Az új fülek rejtését kifejezetté teszi, és minden mostani fület ismertnek jelöl (módosítás előtt).</summary>
+    public void Normalize()
+    {
+        HiddenTabs = EffectiveHidden();
+        KnownTabs = AppTabs.Hideable.Select(t => t.Key).ToList();
+    }
 }
 
 /// <summary>A tagonként elrejthető felületek (kulcs, felirat). A Beállításokat csak az admin látja.</summary>

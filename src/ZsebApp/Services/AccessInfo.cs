@@ -22,9 +22,8 @@ public sealed record AccessInfo(bool IsAdmin, bool ReadOnly, IReadOnlyCollection
     {
         if (!s.Connected || s.IsOwner) return Full;
         var m = (settings.MemberAccess ?? []).FirstOrDefault(x => string.Equals(x.Email, s.Email, StringComparison.OrdinalIgnoreCase));
-        if (m is null) return new AccessInfo(false, false, []);
-        // A régi Jegyzetek fül helyén a Határidők van (2026-12).
-        var hidden = (m.HiddenTabs ?? []).Select(t => t == "jegyzetek" ? "hataridok" : t).ToList();
-        return new AccessInfo(false, m.ReadOnly, hidden);
+        // Beállítás nélküli tagnál is: az új fülek (pl. Barátok) csak a tulajdonos engedélyével látszanak.
+        m ??= new MemberAccess { Email = s.Email ?? "" };
+        return new AccessInfo(false, m.ReadOnly, m.EffectiveHidden());
     }
 }

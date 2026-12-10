@@ -217,6 +217,7 @@
                 if (a is null) { a = new MemberAccess { Email = mail }; Data.Settings.MemberAccess.Add(a); }
                 a.ReadOnly = false;
                 a.HiddenTabs = AppTabs.Hideable.Select(t => t.Key).Where(k => k != "baratok").ToList();
+                a.KnownTabs = AppTabs.Hideable.Select(t => t.Key).ToList();
                 await Data.SaveSettingsAsync();
             }
             if (r is "exists")

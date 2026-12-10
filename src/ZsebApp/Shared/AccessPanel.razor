@@ -16,12 +16,13 @@
         @foreach (var email in others)
         {
             var a = Get(email);
+            var hiddenEff = a.EffectiveHidden();
             var isOpen = open.Contains(email);
             <section class="card access-card" @key="email">
                 <button type="button" class="access-head" aria-expanded="@(isOpen ? "true" : "false")" @onclick="() => Toggle(email)">
                     <span class="access-head-text">
                         <span class="access-email">@email</span>
-                        <span class="access-summary">@(a.ReadOnly ? "Csak olvasás" : "Írás és olvasás") · @(AppTabs.Hideable.Count(t => !a.HiddenTabs.Contains(t.Key))) / @AppTabs.Hideable.Count felület látható</span>
+                        <span class="access-summary">@(a.ReadOnly ? "Csak olvasás" : "Írás és olvasás") · @(AppTabs.Hideable.Count(t => !hiddenEff.Contains(t.Key))) / @AppTabs.Hideable.Count felület látható</span>
                     </span>
                     <Icon Name="chevron-down" Size="20" Class="@(isOpen ? "rotate-180" : null)" />
                 </button>
@@ -37,7 +38,7 @@
                     <span class="access-tabs-label">Látható felületek</span>
                     @foreach (var t in AppTabs.Hideable)
                     {
-                        var on = !a.HiddenTabs.Contains(t.Key);
+                        var on = !hiddenEff.Contains(t.Key);
                         <label class="check-row" @key="@(t.Key + gen)">
                             <input type="checkbox" checked="@on" @onchange="e => AskTab(email, t.Key, t.Label, e.Value is true)" />
                             <span>@t.Label</span>
@@ -147,6 +148,7 @@
             a = new MemberAccess { Email = email };
             Data.Settings.MemberAccess.Add(a);
         }
+        a.Normalize();
         return a;
     }
 
