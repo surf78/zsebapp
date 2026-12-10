@@ -62,7 +62,7 @@
                     </div>
                     @if (Same(mt.Email, Me))
                     {
-                        <button type="button" class="link-btn danger" @onclick="() => DeleteMeetup(mt)">Találkozó törlése</button>
+                        @MeetupDelete(mt)
                     }
                 </section>
             }
@@ -171,6 +171,10 @@
                         <Icon Name="pin" Size="18" />
                         <span><strong>Találkozó@(string.IsNullOrWhiteSpace(dm.Time) ? "" : " " + dm.Time)</strong>@(string.IsNullOrWhiteSpace(dm.Place) ? "" : " – " + dm.Place)</span>
                     </div>
+                    @if (Same(dm.Email, Me))
+                    {
+                        @MeetupDelete(dm)
+                    }
                 }
                 <span class="field-label">Én (@MyName)</span>
                 <div class="segmented friends-seg" role="radiogroup" aria-label="Ráérek-e">
@@ -265,6 +269,23 @@
 
 @code {
     private bool loaded;
+    private Guid? confirmDelete;
+
+    /// <summary>A kitűző törölheti a találkozót – előbb megerősítést kér.</summary>
+    private RenderFragment MeetupDelete(FriendAvail mt) => @<div class="meetup-delete">
+        @if (confirmDelete == mt.Id)
+        {
+            <p class="error">Biztosan törlöd a találkozót? A válaszok is törlődnek, és emlékeztető sem megy róla.</p>
+            <div class="btn-row">
+                <button type="button" class="btn" @onclick="() => confirmDelete = null">Mégse</button>
+                <button type="button" class="btn danger" @onclick="() => DeleteMeetup(mt)">Igen, törlöm</button>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="link-btn danger" @onclick="() => confirmDelete = mt.Id">Találkozó törlése</button>
+        }
+    </div>;
     private int year = DateTime.Today.Year;
     private int month = DateTime.Today.Month;
     private DateOnly? selected;
@@ -434,6 +455,7 @@
     {
         var mid = mt.Id.ToString("N");
         Data.Friends.RemoveAll(f => f.Id == mt.Id || (f.Kind == "reply" && f.MeetupId == mid));
+        confirmDelete = null;
         await Data.SaveFriendsAsync();
     }
 }
