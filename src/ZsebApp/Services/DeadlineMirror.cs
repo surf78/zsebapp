@@ -70,6 +70,7 @@ public static class DeadlineMirror
                     ["a"] = "",
                     ["k"] = "meetup",
                     ["to"] = string.Join(",", friendEmails),
+                    ["m"] = string.IsNullOrWhiteSpace(mt.Place) ? "" : FriendMaps.Url(mt.Place),
                     ["no"] = string.Join(",", no),
                 });
             }

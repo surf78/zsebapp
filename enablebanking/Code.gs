@@ -696,7 +696,7 @@ function hataridoEllenorzes() {
     const cimzett = String(x.to || '').split(',').map(e => e.trim()).filter(e => e);
     if (!cimzett.length) return;
     const datum = x.d.replace(/-/g, '. ') + '.';
-    const reszlet = x.t + '\n' + datum + (x.n ? '\n' + x.n : '');
+    const reszlet = x.t + '\n' + datum + (x.n ? '\n' + x.n : '') + (x.m ? '\nTérkép: ' + x.m : '');
     const ujKulcs = 'new|' + x.id + '|' + x.d;
     if (!sent[ujKulcs]) {
       MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: cimzett.join(','),

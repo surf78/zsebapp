@@ -553,6 +553,17 @@ public static class FriendParts
         parts is null || parts.Count == 0 ? "egész nap" : string.Join(", ", All.Where(p => parts.Contains(p.Key)).Select(p => p.Label.ToLowerInvariant()));
 }
 
+public static class FriendMaps
+{
+    /// <summary>Google Maps keresési link a megadott helyre; ha a hely már maga egy link, azt adja vissza.</summary>
+    public static string Url(string place)
+    {
+        var p = (place ?? "").Trim();
+        if (p.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || p.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return p;
+        return "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(p);
+    }
+}
+
 public static class FriendStates
 {
     public const string Yes = "yes";

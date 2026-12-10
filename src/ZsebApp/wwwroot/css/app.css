@@ -1445,3 +1445,8 @@ button.day-head:active { opacity: 0.7; }
 .friends-dot.no { background: var(--danger); }
 .day-group.no { border-left: 4px solid var(--danger); }
 .lg.no { background: var(--danger); }
+
+/* Barátok: helyszín → Google Maps */
+.map-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; text-decoration: none; padding: 4px 0; word-break: break-word; }
+.map-link:active { opacity: 0.6; }
+.map-link-hint { font-size: 12px; font-weight: 500; color: var(--muted); }

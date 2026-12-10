@@ -33,7 +33,9 @@
                             <strong>@Fmt.ShortDate(mtDay), @DayName(mtDay)@(string.IsNullOrWhiteSpace(mt.Time) ? "" : ", " + mt.Time)</strong>
                             @if (!string.IsNullOrWhiteSpace(mt.Place))
                             {
-                                <span>@mt.Place</span>
+                                <a class="map-link" href="@MapUrl(mt.Place)" target="_blank" rel="noopener">
+                                    <Icon Name="pin" Size="16" /> @mt.Place <span class="map-link-hint">térkép</span>
+                                </a>
                             }
                             @if (!string.IsNullOrWhiteSpace(mt.Note))
                             {
@@ -170,8 +172,14 @@
                 {
                     <div class="day-sheet-meetup">
                         <Icon Name="pin" Size="18" />
-                        <span><strong>Találkozó@(string.IsNullOrWhiteSpace(dm.Time) ? "" : " " + dm.Time)</strong>@(string.IsNullOrWhiteSpace(dm.Place) ? "" : " – " + dm.Place)</span>
+                        <span><strong>Találkozó@(string.IsNullOrWhiteSpace(dm.Time) ? "" : " " + dm.Time)</strong></span>
                     </div>
+                    @if (!string.IsNullOrWhiteSpace(dm.Place))
+                    {
+                        <a class="map-link" href="@MapUrl(dm.Place)" target="_blank" rel="noopener">
+                            <Icon Name="pin" Size="16" /> @dm.Place <span class="map-link-hint">térkép</span>
+                        </a>
+                    }
                     @if (Same(dm.Email, Me))
                     {
                         @MeetupDelete(dm)
@@ -252,9 +260,15 @@
                                 </label>
                                 <label class="field grow">
                                     <span>Helyszín</span>
-                                    <input class="input" placeholder="pl. Pizzéria" maxlength="60" @bind="mPlace" @bind:event="oninput" />
+                                    <input class="input" placeholder="pl. Pizzéria, Szeged" maxlength="80" @bind="mPlace" @bind:event="oninput" />
                                 </label>
                             </div>
+                            @if (!string.IsNullOrWhiteSpace(mPlace))
+                            {
+                                <a class="map-link" href="@MapUrl(mPlace)" target="_blank" rel="noopener">
+                                    <Icon Name="pin" Size="16" /> Megnézem a térképen <span class="map-link-hint">@mPlace.Trim()</span>
+                                </a>
+                            }
                             <label class="field">
                                 <span>Megjegyzés (nem kötelező)</span>
                                 <input class="input" maxlength="120" @bind="mNote" @bind:event="oninput" />
@@ -313,6 +327,9 @@
         await Data.EnsureLoadedAsync();
         loaded = true;
     }
+
+    /// <summary>Google Maps keresés a helyre (iPhone-on a Google Maps / Térkép appban nyílik meg).</summary>
+    private static string MapUrl(string place) => FriendMaps.Url(place);
 
     private static string Key(DateOnly d) => d.ToString("yyyy-MM-dd");
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
