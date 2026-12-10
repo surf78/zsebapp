@@ -100,7 +100,7 @@
             </ul>
         }
 
-        <p class="hint">A lejárt határidő piros, a 3 napon belüli narancs – ilyenkor e-mailt is kapsz. Az állapotra koppintva válthatsz „Nincs elvégezve” és „Elvégezve” között; ismétlődőnél minden alkalom külön jelölhető. A sorra koppintva szerkesztheted.</p>
+        <p class="hint">A lejárt határidő piros, a 3 napon belüli narancs – a lejárat előtti 3. naptól minden nap e-mailt kapsz, amíg el nem végzed. Az állapotra koppintva válthatsz „Nincs elvégezve” és „Elvégezve” között; ismétlődőnél minden alkalom külön jelölhető. A sorra koppintva szerkesztheted.</p>
     }
 </div>
 
@@ -320,7 +320,8 @@
         await MirrorAsync();
     }
 
-    /// <summary>A következő 2 hét el nem végzett alkalmai a Google Apps Scriptnek (e-mail 3 nappal a lejárat előtt).</summary>
+    /// <summary>Az el nem végzett alkalmak (elmúlt 60 nap + következő 2 hét) a Google Apps Scriptnek: a lejárat előtti
+    /// 3. naptól minden nap e-mail megy, amíg „Elvégezve” nem lesz.</summary>
     private async Task MirrorAsync()
     {
         if (!Sync.State.Connected || Data.ReadOnly) return;
@@ -328,7 +329,7 @@
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
             var items = Data.Settings.Reminders
-                .SelectMany(r => ReminderRepeat.Occurrences(r, today, today.AddDays(14)).Where(d => !r.IsDone(d)).Select(d => (r, d)))
+                .SelectMany(r => ReminderRepeat.Occurrences(r, today.AddDays(-60), today.AddDays(14)).Where(d => !r.IsDone(d)).Select(d => (r, d)))
                 .Select(x => new Dictionary<string, string>
                 {
                     ["id"] = x.r.Id.ToString("N"),

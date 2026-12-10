@@ -683,23 +683,25 @@ function hataridoEllenorzes() {
   const napok = d => Math.round((new Date(d + 'T12:00:00') - new Date(ma + 'T12:00:00')) / 86400000);
   let sent = {};
   try { sent = JSON.parse(props.getProperty('REM_SENT') || '{}'); } catch (e) { }
-  // A régi (30 napnál régebbi határidejű) jelöléseket eldobjuk.
-  Object.keys(sent).forEach(k => { if (napok(k.split('|')[1]) < -30) delete sent[k]; });
+  // Kulcs: tétel|határidő|mai nap – így a 3 napon belüli (és a lejárt, de el nem végzett) tételekről
+  // MINDEN NAP egy e-mail megy, amíg a ZsebAppban „Elvégezve” nem lesz (akkor kikerül a listából).
+  Object.keys(sent).forEach(k => { const p = k.split('|'); if (napok(p[2] || p[1]) < -7) delete sent[k]; });
+  const kulcs = x => x.id + '|' + x.d + '|' + ma;
 
-  const kuldendo = items.filter(x => x && x.d && napok(x.d) >= 0 && napok(x.d) <= 3 && !sent[x.id + '|' + x.d]);
+  const kuldendo = items.filter(x => x && x.d && napok(x.d) <= 3 && napok(x.d) >= -60 && !sent[kulcs(x)]);
   if (kuldendo.length) {
     const sor = x => {
       const n = napok(x.d);
-      const mikor = n === 0 ? 'MA jár le' : n === 1 ? 'holnap jár le' : n + ' nap múlva jár le';
+      const mikor = n < 0 ? 'LEJÁRT ' + (-n) + ' napja' : n === 0 ? 'MA jár le' : n === 1 ? 'holnap jár le' : n + ' nap múlva jár le';
       return '• ' + x.t + (x.a ? ' – ' + x.a : '') + ' – ' + mikor + ' (' + x.d.replace(/-/g, '. ') + '.)' + (x.n ? '\n  ' + x.n : '');
     };
     const subject = kuldendo.length === 1
-      ? 'ZsebApp határidő: ' + kuldendo[0].t + ' (' + (napok(kuldendo[0].d) === 0 ? 'ma' : napok(kuldendo[0].d) === 1 ? 'holnap' : napok(kuldendo[0].d) + ' nap múlva') + ')'
+      ? 'ZsebApp határidő: ' + kuldendo[0].t + ' (' + (napok(kuldendo[0].d) < 0 ? 'lejárt' : napok(kuldendo[0].d) === 0 ? 'ma' : napok(kuldendo[0].d) === 1 ? 'holnap' : napok(kuldendo[0].d) + ' nap múlva') + ')'
       : 'ZsebApp: ' + kuldendo.length + ' közelgő határidő';
     const body = 'Közelgő határidők a ZsebAppban:\n\n' + kuldendo.map(sor).join('\n') +
-      '\n\nHa elintézted, a ZsebApp Határidők fülén jelöld „Elvégezve”-nek.';
+      '\n\nAmíg nincs elvégezve, minden nap küldök emlékeztetőt. Ha elintézted, a ZsebApp Határidők fülén jelöld „Elvégezve”-nek.';
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, body);
-    kuldendo.forEach(x => { sent[x.id + '|' + x.d] = 1; });
+    kuldendo.forEach(x => { sent[kulcs(x)] = 1; });
   }
   props.setProperty('REM_SENT', JSON.stringify(sent));
   return kuldendo.length ? kuldendo.length + ' határidőről e-mail elküldve.' : 'Nincs új, 3 napon belüli határidő.';
