@@ -157,8 +157,21 @@
         {
             var mineEntry = marks.FirstOrDefault(m => m.Day == Key(sel) && Same(m.Email, Me));
             var mineSel = mineEntry?.State;
-            <section class="card friends-day">
-                <p class="form-title">@Fmt.ShortDate(sel), @DayName(sel)</p>
+            <div class="day-sheet-backdrop" @onclick="CloseDay">
+            <section class="card friends-day day-sheet" role="dialog" aria-label="@($"{Fmt.ShortDate(sel)}, {DayName(sel)}")" @onclick:stopPropagation="true">
+                <div class="day-sheet-head">
+                    <button type="button" class="icon-btn ghost" @onclick="() => Step(sel, -1)" aria-label="Előző nap"><Icon Name="chevron-left" /></button>
+                    <p class="form-title day-sheet-title">@Fmt.ShortDate(sel), @DayName(sel)</p>
+                    <button type="button" class="icon-btn ghost" @onclick="() => Step(sel, 1)" aria-label="Következő nap"><Icon Name="chevron-right" /></button>
+                    <button type="button" class="icon-btn ghost day-sheet-close" @onclick="CloseDay" aria-label="Bezárás"><Icon Name="plus" Class="rotate-45" /></button>
+                </div>
+                @foreach (var dm in Data.Friends.Where(f => f.Kind == "meetup" && f.Day == Key(sel)))
+                {
+                    <div class="day-sheet-meetup">
+                        <Icon Name="pin" Size="18" />
+                        <span><strong>Találkozó@(string.IsNullOrWhiteSpace(dm.Time) ? "" : " " + dm.Time)</strong>@(string.IsNullOrWhiteSpace(dm.Place) ? "" : " – " + dm.Place)</span>
+                    </div>
+                }
                 <span class="field-label">Én (@MyName)</span>
                 <div class="segmented friends-seg" role="radiogroup" aria-label="Ráérek-e">
                     <button type="button" class="seg yes @(mineSel == FriendStates.Yes ? "selected" : null)" @onclick="() => SetMine(sel, FriendStates.Yes)">Ráérek</button>
@@ -177,20 +190,34 @@
                     </div>
                 }
                 @{
-                    var list = marks.Where(m => m.Day == Key(sel) && !Same(m.Email, Me)).OrderBy(m => m.State).ThenBy(m => m.Name).ToList();
+                    var dayMarks = marks.Where(m => m.Day == Key(sel)).ToList();
+                    var yesList = dayMarks.Where(m => m.State == FriendStates.Yes).OrderBy(m => m.Name).ToList();
+                    var maybeList = dayMarks.Where(m => m.State == FriendStates.Maybe).OrderBy(m => m.Name).ToList();
+                    var marked = dayMarks.Select(m => m.Email.ToLowerInvariant()).ToHashSet();
+                    var notYet = KnownPeople().Where(p => !marked.Contains(p.Email)).Select(p => p.Name).OrderBy(n => n).ToList();
                 }
-                @if (list.Count == 0)
+                <div class="day-group yes">
+                    <span class="day-group-title">Ráér (@yesList.Count)</span>
+                    @if (yesList.Count == 0) { <span class="muted">senki</span> }
+                    @foreach (var m in yesList)
+                    {
+                        <div class="day-person"><span class="friends-dot yes big">@Initial(m.Name)</span><span class="day-person-name">@(m.Name + (Same(m.Email, Me) ? " (én)" : ""))</span><span class="muted">@FriendParts.Text(m.Parts)</span></div>
+                    }
+                </div>
+                <div class="day-group maybe">
+                    <span class="day-group-title">Talán (@maybeList.Count)</span>
+                    @if (maybeList.Count == 0) { <span class="muted">senki</span> }
+                    @foreach (var m in maybeList)
+                    {
+                        <div class="day-person"><span class="friends-dot maybe big">@Initial(m.Name)</span><span class="day-person-name">@(m.Name + (Same(m.Email, Me) ? " (én)" : ""))</span><span class="muted">@FriendParts.Text(m.Parts)</span></div>
+                    }
+                </div>
+                @if (notYet.Count > 0)
                 {
-                    <p class="form-note">Erre a napra még senki más nem jelölt.</p>
-                }
-                else
-                {
-                    <ul class="friends-people">
-                        @foreach (var m in list)
-                        {
-                            <li><span class="friends-dot @m.State">@Initial(m.Name)</span> @m.Name <span class="muted">– @(m.State == FriendStates.Yes ? "ráér" : "talán"), @FriendParts.Text(m.Parts)</span></li>
-                        }
-                    </ul>
+                    <div class="day-group none">
+                        <span class="day-group-title">Még nem jelölt / nem ér rá (@notYet.Count)</span>
+                        <span class="muted">@string.Join(", ", notYet)</span>
+                    </div>
                 }
 
                 @if (sel >= today)
@@ -227,6 +254,7 @@
                     }
                 }
             </section>
+            </div>
         }
         else
         {
@@ -292,6 +320,24 @@
         year = d.Year;
         month = d.Month;
         creating = false;
+    }
+
+    private void CloseDay()
+    {
+        selected = null;
+        creating = false;
+    }
+
+    private void Step(DateOnly d, int delta) => Select(d.AddDays(delta));
+
+    /// <summary>Akik valaha jelöltek a Barátok fülön (e-mail → legutóbbi név), plusz én.</summary>
+    private List<(string Email, string Name)> KnownPeople()
+    {
+        var map = new Dictionary<string, string>();
+        foreach (var f in Data.Friends.Where(f => !string.IsNullOrWhiteSpace(f.Email)))
+            map[f.Email.ToLowerInvariant()] = string.IsNullOrWhiteSpace(f.Name) ? f.Email : f.Name;
+        map[Me] = MyName;
+        return map.Select(kv => (kv.Key, kv.Value)).ToList();
     }
 
     private void ShiftMonth(int delta)
