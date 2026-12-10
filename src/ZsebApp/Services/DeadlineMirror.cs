@@ -10,7 +10,8 @@ namespace ZsebApp.Services;
 /// </summary>
 public static class DeadlineMirror
 {
-    public static string Build(AppData data, DateOnly today)
+    /// <param name="friendEmails">A Barátok fület látó tagok e-mail címei (a találkozókról nekik megy levél).</param>
+    public static string Build(AppData data, DateOnly today, IReadOnlyCollection<string> friendEmails)
     {
         var from = today.AddDays(-60);
         var to = today.AddDays(14);
@@ -49,6 +50,29 @@ public static class DeadlineMirror
             if (MeterMath.Deadline(data.Meters, md.Meter, md.Day, today) is not { } st) continue;
             if (st.DoneThisMonth || st.Missed || st.Due > to) continue;
             Add("m" + md.Meter + "|" + BillMonth.Key(st.Due), $"Mérőóra diktálás: {md.Meter}", st.Due, "Mérőóra", 0);
+        }
+
+        // 4. Barátok: kitűzött (még előttünk álló) találkozók – k = "meetup", to = címzettek, no = akik nem jönnek.
+        //    A szkript egyszer értesít az új találkozóról, és az előző napon emlékeztet (a „nem jövök”-öt nem).
+        if (friendEmails.Count > 0)
+        {
+            foreach (var mt in data.Friends.Where(f => f.Kind == "meetup" && string.CompareOrdinal(f.Day, today.ToString("yyyy-MM-dd")) >= 0))
+            {
+                var mid = mt.Id.ToString("N");
+                var no = data.Friends.Where(f => f.Kind == "reply" && f.MeetupId == mid && f.State == "no").Select(f => f.Email.ToLowerInvariant());
+                var note = string.Join(" · ", new[] { mt.Time, mt.Note, "kitűzte: " + mt.Name }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                items.Add(new()
+                {
+                    ["id"] = "f" + mid,
+                    ["t"] = "Találkozó" + (string.IsNullOrWhiteSpace(mt.Place) ? "" : ": " + mt.Place),
+                    ["d"] = mt.Day,
+                    ["n"] = note,
+                    ["a"] = "",
+                    ["k"] = "meetup",
+                    ["to"] = string.Join(",", friendEmails),
+                    ["no"] = string.Join(",", no),
+                });
+            }
         }
 
         return JsonSerializer.Serialize(items.OrderBy(x => x["d"]).ToList(), AppJsonContext.Default.ListDictionaryStringString);

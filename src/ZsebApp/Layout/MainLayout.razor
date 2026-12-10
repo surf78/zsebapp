@@ -167,6 +167,14 @@ else
 
     private string? lastReadOnlySent;
 
+    /// <summary>A Barátok fület látó tagok (a tulajdonos mindig; a többiek, ha nincs elrejtve náluk).</summary>
+    private List<string> FriendEmails() =>
+        Sync.State.Members
+            .Where(m => !(Data.Settings.MemberAccess ?? []).Any(a => string.Equals(a.Email, m, StringComparison.OrdinalIgnoreCase)
+                && (a.HiddenTabs ?? []).Contains("baratok")))
+            .Select(m => m.Trim().ToLowerInvariant())
+            .ToList();
+
     // ---------- E-mailes emlékeztetők listája (Határidők + számlák + mérőóra-diktálás) ----------
 
     private string? lastMirror;
@@ -186,7 +194,7 @@ else
                 if (!Sync.State.Connected || Data.ReadOnly || string.IsNullOrEmpty(Sync.State.SmsSecret)) return;
                 try
                 {
-                    var json = DeadlineMirror.Build(Data, DateOnly.FromDateTime(DateTime.Today));
+                    var json = DeadlineMirror.Build(Data, DateOnly.FromDateTime(DateTime.Today), FriendEmails());
                     if (json == lastMirror) return;
                     if (await Sync.SetRemindersAsync(json) is null) lastMirror = json;
                 }

@@ -11,6 +11,63 @@
 <div class="page">
     @if (loaded)
     {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        @* ---------- Kitűzött találkozók (a következők) ---------- *@
+        var meetups = Data.Friends.Where(f => f.Kind == "meetup" && string.CompareOrdinal(f.Day, Key(today)) >= 0)
+            .OrderBy(f => f.Day).ThenBy(f => f.Time).ToList();
+        @if (meetups.Count > 0)
+        {
+            <p class="section-label"><span>Kitűzött találkozók</span><span>@meetups.Count</span></p>
+            @foreach (var mt in meetups)
+            {
+                var replies = Replies(mt);
+                var going = replies.Where(r => r.State == FriendStates.Yes).ToList();
+                var notGoing = replies.Where(r => r.State == "no").ToList();
+                var myReply = replies.FirstOrDefault(r => Same(r.Email, Me))?.State;
+                var mtDay = DateOnly.ParseExact(mt.Day, "yyyy-MM-dd");
+                <section class="card meetup-card" @key="mt.Id">
+                    <div class="meetup-head">
+                        <Icon Name="pin" Size="20" />
+                        <div class="meetup-main">
+                            <strong>@Fmt.ShortDate(mtDay), @DayName(mtDay)@(string.IsNullOrWhiteSpace(mt.Time) ? "" : ", " + mt.Time)</strong>
+                            @if (!string.IsNullOrWhiteSpace(mt.Place))
+                            {
+                                <span>@mt.Place</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(mt.Note))
+                            {
+                                <span class="muted">@mt.Note</span>
+                            }
+                            <span class="muted">Kitűzte: @mt.Name</span>
+                        </div>
+                    </div>
+                    <div class="segmented friends-seg">
+                        <button type="button" class="seg yes @(myReply == FriendStates.Yes ? "selected" : null)" @onclick="() => Reply(mt, FriendStates.Yes)">Jövök</button>
+                        <button type="button" class="seg no @(myReply == "no" ? "selected" : null)" @onclick="() => Reply(mt, "no")">Nem jövök</button>
+                    </div>
+                    <div class="meetup-replies">
+                        @if (going.Count > 0)
+                        {
+                            <span><b class="ok">Jön (@going.Count):</b> @string.Join(", ", going.Select(r => r.Name))</span>
+                        }
+                        @if (notGoing.Count > 0)
+                        {
+                            <span><b class="no">Nem jön (@notGoing.Count):</b> @string.Join(", ", notGoing.Select(r => r.Name))</span>
+                        }
+                        @if (replies.Count == 0)
+                        {
+                            <span class="muted">Még senki nem válaszolt.</span>
+                        }
+                    </div>
+                    @if (Same(mt.Email, Me))
+                    {
+                        <button type="button" class="link-btn danger" @onclick="() => DeleteMeetup(mt)">Találkozó törlése</button>
+                    }
+                </section>
+            }
+        }
+
         <div class="month-switch">
             <button class="icon-btn ghost" @onclick="() => ShiftMonth(-1)" aria-label="Előző hónap">
                 <Icon Name="chevron-left" />
@@ -21,7 +78,6 @@
             </button>
         </div>
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
         var first = new DateOnly(year, month, 1);
         var days = DateTime.DaysInMonth(year, month);
         var marks = MonthMarks();
@@ -39,10 +95,10 @@
                 <span class="friends-best-label">Legjobb napok</span>
                 @foreach (var b in best)
                 {
-                    var all = people.Count > 1 && b.Yes == people.Count;
-                    <button type="button" class="friends-best-day @(all ? "all" : null)" @onclick="() => selected = b.Day">
+                    var allBest = people.Count > 1 && b.Yes == people.Count;
+                    <button type="button" class="friends-best-day @(allBest ? "all" : null)" @onclick="() => Select(b.Day)">
                         <strong>@Fmt.TinyDate(b.Day) @Fmt.DayShort(b.Day)</strong>
-                        <span>@($"{b.Yes}/{people.Count} ráér" + (b.Maybe > 0 ? $" · {b.Maybe} talán" : "") + (all ? " – mindenki!" : ""))</span>
+                        <span>@($"{b.Yes}/{people.Count} ráér" + (b.Maybe > 0 ? $" · {b.Maybe} talán" : "") + (allBest ? " – mindenki!" : ""))</span>
                     </button>
                 }
             </section>
@@ -66,10 +122,11 @@
                     var mine = StateOf(marks, Me, day);
                     var yes = Count(marks, day, FriendStates.Yes);
                     var maybe = Count(marks, day, FriendStates.Maybe);
-                    var all = people.Count > 1 && yes == people.Count;
+                    var allDay = people.Count > 1 && yes == people.Count;
+                    var hasMeetup = Data.Friends.Any(f => f.Kind == "meetup" && f.Day == Key(day));
                     var others = marks.Where(m => m.Day == Key(day) && !Same(m.Email, Me)).ToList();
-                    <button type="button" class="friends-cell @(mine) @(all ? "all" : null) @(day == today ? "today" : null) @(day < today ? "past" : null) @(selected == day ? "selected" : null)"
-                            @onclick="() => selected = day" aria-label="@($"{Fmt.TinyDate(day)}: {yes} ráér, {maybe} talán")">
+                    <button type="button" class="friends-cell @(mine) @(allDay ? "all" : null) @(day == today ? "today" : null) @(day < today ? "past" : null) @(selected == day ? "selected" : null) @(hasMeetup ? "meetup" : null)"
+                            @onclick="() => Select(day)" aria-label="@($"{Fmt.TinyDate(day)}: {yes} ráér, {maybe} talán{(hasMeetup ? ", találkozó" : "")}")">
                         <span class="friends-num">@d</span>
                         <span class="friends-dots">
                             @foreach (var o in others.Take(4))
@@ -81,19 +138,25 @@
                                 <span class="friends-dot more">+@(others.Count - 4)</span>
                             }
                         </span>
+                        @if (hasMeetup)
+                        {
+                            <span class="friends-pin"><Icon Name="pin" Size="12" /></span>
+                        }
                     </button>
                 }
             </div>
             <div class="friends-legend">
                 <span><i class="lg yes"></i> ráér</span>
                 <span><i class="lg maybe"></i> talán</span>
-                <span><i class="lg all"></i> mindenki ráér</span>
+                <span><i class="lg all"></i> mindenki</span>
+                <span><i class="lg meet"></i> találkozó</span>
             </div>
         </section>
 
         @if (selected is { } sel && sel.Year == year && sel.Month == month)
         {
-            var mineSel = StateOf(marks, Me, sel);
+            var mineEntry = marks.FirstOrDefault(m => m.Day == Key(sel) && Same(m.Email, Me));
+            var mineSel = mineEntry?.State;
             <section class="card friends-day">
                 <p class="form-title">@Fmt.ShortDate(sel), @DayName(sel)</p>
                 <span class="field-label">Én (@MyName)</span>
@@ -102,6 +165,17 @@
                     <button type="button" class="seg maybe @(mineSel == FriendStates.Maybe ? "selected" : null)" @onclick="() => SetMine(sel, FriendStates.Maybe)">Talán</button>
                     <button type="button" class="seg no @(mineSel is null ? "selected" : null)" @onclick="() => SetMine(sel, null)">Nem érek rá</button>
                 </div>
+                @if (mineEntry is not null)
+                {
+                    var parts = mineEntry.Parts ?? [];
+                    <div class="chips friends-parts">
+                        <button type="button" class="chip neutral @(parts.Count == 0 ? "selected" : null)" @onclick="() => SetParts(mineEntry, null)">Egész nap</button>
+                        @foreach (var (pk, pl) in FriendParts.All)
+                        {
+                            <button type="button" class="chip neutral @(parts.Contains(pk) ? "selected" : null)" @onclick="() => SetParts(mineEntry, pk)">@pl</button>
+                        }
+                    </div>
+                }
                 @{
                     var list = marks.Where(m => m.Day == Key(sel) && !Same(m.Email, Me)).OrderBy(m => m.State).ThenBy(m => m.Name).ToList();
                 }
@@ -114,15 +188,49 @@
                     <ul class="friends-people">
                         @foreach (var m in list)
                         {
-                            <li><span class="friends-dot @m.State">@Initial(m.Name)</span> @m.Name <span class="muted">– @(m.State == FriendStates.Yes ? "ráér" : "talán")</span></li>
+                            <li><span class="friends-dot @m.State">@Initial(m.Name)</span> @m.Name <span class="muted">– @(m.State == FriendStates.Yes ? "ráér" : "talán"), @FriendParts.Text(m.Parts)</span></li>
                         }
                     </ul>
+                }
+
+                @if (sel >= today)
+                {
+                    @if (!creating)
+                    {
+                        <button type="button" class="btn block" @onclick="StartMeetup">
+                            <Icon Name="pin" Size="18" /> Találkozó kitűzése erre a napra
+                        </button>
+                    }
+                    else
+                    {
+                        <form class="meetup-form" @onsubmit="() => CreateMeetup(sel)">
+                            <div class="field-row">
+                                <label class="field">
+                                    <span>Időpont</span>
+                                    <input class="input" type="time" @bind="mTime" />
+                                </label>
+                                <label class="field grow">
+                                    <span>Helyszín</span>
+                                    <input class="input" placeholder="pl. Pizzéria" maxlength="60" @bind="mPlace" @bind:event="oninput" />
+                                </label>
+                            </div>
+                            <label class="field">
+                                <span>Megjegyzés (nem kötelező)</span>
+                                <input class="input" maxlength="120" @bind="mNote" @bind:event="oninput" />
+                            </label>
+                            <div class="btn-row">
+                                <button type="button" class="btn" @onclick="() => creating = false">Mégse</button>
+                                <button type="submit" class="btn primary">Kitűzés</button>
+                            </div>
+                            <p class="form-note">A barátok e-mailt kapnak róla, és a találkozó előtti napon emlékeztetőt.</p>
+                        </form>
+                    }
                 }
             </section>
         }
         else
         {
-            <p class="hint">Koppints egy napra, és jelöld, hogy ráérsz-e. A többiek jelölései pöttyökként látszanak; a zöld keretes nap az, amikor mindenki ráér.</p>
+            <p class="hint">Koppints egy napra, jelöld, hogy ráérsz-e (és ha kell, melyik napszakban). A zöld keretes nap az, amikor mindenki ráér – arra a napra találkozót is kitűzhetsz.</p>
         }
     }
 </div>
@@ -132,6 +240,11 @@
     private int year = DateTime.Today.Year;
     private int month = DateTime.Today.Month;
     private DateOnly? selected;
+
+    private bool creating;
+    private TimeOnly? mTime = new(19, 0);
+    private string mPlace = "";
+    private string mNote = "";
 
     private string Me => string.IsNullOrWhiteSpace(Sync.State.Email) ? "en" : Sync.State.Email.Trim().ToLowerInvariant();
     private string MyName => !string.IsNullOrWhiteSpace(Sync.State.Name) ? Sync.State.Name : Me.Split('@')[0];
@@ -143,12 +256,18 @@
     }
 
     private static string Key(DateOnly d) => d.ToString("yyyy-MM-dd");
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private List<FriendAvail> MonthMarks()
     {
         var prefix = $"{year:D4}-{month:D2}-";
-        return Data.Friends.Where(f => f.Day.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+        return Data.Friends.Where(f => f.IsAvail && f.Day.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+    }
+
+    private List<FriendAvail> Replies(FriendAvail meetup)
+    {
+        var id = meetup.Id.ToString("N");
+        return Data.Friends.Where(f => f.Kind == "reply" && f.MeetupId == id).OrderBy(f => f.Name).ToList();
     }
 
     /// <summary>A hónap résztvevői: aki jelölt valamit, plusz én.</summary>
@@ -167,12 +286,21 @@
     private static readonly string[] DayNames = ["vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"];
     private static string DayName(DateOnly d) => DayNames[(int)d.DayOfWeek];
 
+    private void Select(DateOnly d)
+    {
+        selected = d;
+        year = d.Year;
+        month = d.Month;
+        creating = false;
+    }
+
     private void ShiftMonth(int delta)
     {
         var d = new DateOnly(year, month, 1).AddMonths(delta);
         year = d.Year;
         month = d.Month;
         selected = null;
+        creating = false;
     }
 
     /// <summary>A saját jelölésem (ráérek / talán / null = nem érek rá). Azonosító: e-mail + nap, így minden telefonon ugyanaz.</summary>
@@ -194,9 +322,72 @@
             existing.State = state;
             existing.Name = MyName;
         }
-        // A 90 napnál régebbi saját jelöléseket kitakarítjuk.
+        // A 90 napnál régebbi saját bejegyzéseket kitakarítjuk.
         var old = Key(DateOnly.FromDateTime(DateTime.Today).AddDays(-90));
-        Data.Friends.RemoveAll(f => Same(f.Email, Me) && string.CompareOrdinal(f.Day, old) < 0);
+        Data.Friends.RemoveAll(f => Same(f.Email, Me) && string.CompareOrdinal(f.Day, old) < 0 && f.Kind != "reply");
+        await Data.SaveFriendsAsync();
+    }
+
+    /// <summary>Napszak be/ki (null = egész nap).</summary>
+    private async Task SetParts(FriendAvail entry, string? part)
+    {
+        if (part is null) entry.Parts = null;
+        else
+        {
+            var list = entry.Parts ?? [];
+            if (!list.Remove(part)) list.Add(part);
+            entry.Parts = list.Count == 0 || list.Count == FriendParts.All.Count ? null : FriendParts.All.Select(p => p.Key).Where(list.Contains).ToList();
+        }
+        await Data.SaveFriendsAsync();
+    }
+
+    private void StartMeetup()
+    {
+        creating = true;
+        mTime = new TimeOnly(19, 0);
+        mPlace = "";
+        mNote = "";
+    }
+
+    private async Task CreateMeetup(DateOnly day)
+    {
+        var mt = new FriendAvail
+        {
+            Kind = "meetup",
+            Email = Me,
+            Name = MyName,
+            Day = Key(day),
+            Time = mTime?.ToString("HH:mm"),
+            Place = mPlace.Trim(),
+            Note = mNote.Trim(),
+        };
+        Data.Friends.Add(mt);
+        // A kitűző automatikusan jön.
+        Data.Friends.Add(new FriendAvail
+        {
+            Id = BankSms.StableGuid("reply|" + Me + "|" + mt.Id.ToString("N")),
+            Kind = "reply", Email = Me, Name = MyName, Day = mt.Day, MeetupId = mt.Id.ToString("N"), State = FriendStates.Yes,
+        });
+        await Data.SaveFriendsAsync();
+        creating = false;
+    }
+
+    private async Task Reply(FriendAvail mt, string state)
+    {
+        var mid = mt.Id.ToString("N");
+        var id = BankSms.StableGuid("reply|" + Me + "|" + mid);
+        var existing = Data.Friends.FirstOrDefault(f => f.Id == id);
+        if (existing is null)
+            Data.Friends.Add(new FriendAvail { Id = id, Kind = "reply", Email = Me, Name = MyName, Day = mt.Day, MeetupId = mid, State = state });
+        else
+            existing.State = state;
+        await Data.SaveFriendsAsync();
+    }
+
+    private async Task DeleteMeetup(FriendAvail mt)
+    {
+        var mid = mt.Id.ToString("N");
+        Data.Friends.RemoveAll(f => f.Id == mt.Id || (f.Kind == "reply" && f.MeetupId == mid));
         await Data.SaveFriendsAsync();
     }
 }

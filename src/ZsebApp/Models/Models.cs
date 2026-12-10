@@ -495,8 +495,30 @@ public sealed class FriendAvail
     public string Name { get; set; } = "";
     /// <summary>"yyyy-MM-dd"</summary>
     public string Day { get; set; } = "";
-    /// <summary><see cref="FriendStates"/>: yes | maybe.</summary>
+    /// <summary><see cref="FriendStates"/>: yes | maybe (válasznál: yes = jön, no = nem jön).</summary>
     public string State { get; set; } = FriendStates.Yes;
+
+    /// <summary>null / "avail" = ráérés-jelölés; "meetup" = kitűzött találkozó; "reply" = válasz egy találkozóra.</summary>
+    public string? Kind { get; set; }
+    /// <summary>Ráérésnél a napszakok (de / du / este); üres = egész nap.</summary>
+    public List<string>? Parts { get; set; }
+    /// <summary>Találkozó: időpont ("19:00"), helyszín, megjegyzés.</summary>
+    public string? Time { get; set; }
+    public string? Place { get; set; }
+    public string? Note { get; set; }
+    /// <summary>Válasz: melyik találkozóra (az Id szövegként).</summary>
+    public string? MeetupId { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsAvail => Kind is null or "avail";
+}
+
+public static class FriendParts
+{
+    public static readonly IReadOnlyList<(string Key, string Label)> All = [("de", "Délelőtt"), ("du", "Délután"), ("este", "Este")];
+
+    public static string Text(List<string>? parts) =>
+        parts is null || parts.Count == 0 ? "egész nap" : string.Join(", ", All.Where(p => parts.Contains(p.Key)).Select(p => p.Label.ToLowerInvariant()));
 }
 
 public static class FriendStates

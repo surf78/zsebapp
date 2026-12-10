@@ -688,7 +688,33 @@ function hataridoEllenorzes() {
   Object.keys(sent).forEach(k => { const p = k.split('|'); if (napok(p[2] || p[1]) < -7) delete sent[k]; });
   const kulcs = x => x.id + '|' + x.d + '|' + ma;
 
-  const kuldendo = items.filter(x => x && x.d && napok(x.d) <= 3 && napok(x.d) >= -60 && !sent[kulcs(x)]);
+  // Barátok fül: kitűzött találkozók (k = meetup) – külön kezeljük (új találkozó + előző napi emlékeztető).
+  const talalkozok = items.filter(x => x && x.k === 'meetup');
+  const kuldendo = items.filter(x => x && !x.k && x.d && napok(x.d) <= 3 && napok(x.d) >= -60 && !sent[kulcs(x)]);
+  let talalkozoLevel = 0;
+  talalkozok.forEach(x => {
+    const cimzett = String(x.to || '').split(',').map(e => e.trim()).filter(e => e);
+    if (!cimzett.length) return;
+    const datum = x.d.replace(/-/g, '. ') + '.';
+    const reszlet = x.t + '\n' + datum + (x.n ? '\n' + x.n : '');
+    const ujKulcs = 'new|' + x.id + '|' + x.d;
+    if (!sent[ujKulcs]) {
+      MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: cimzett.join(','),
+        subject: 'ZsebApp – új találkozó: ' + datum + ' ' + x.t,
+        body: 'Új találkozót tűztek ki a ZsebApp Barátok fülén:\n\n' + reszlet +
+          '\n\nJelezz vissza a ZsebAppban (Barátok → Jövök / Nem jövök).' });
+      sent[ujKulcs] = 1; talalkozoLevel++;
+    }
+    const nemJon = String(x.no || '').split(',').map(e => e.trim().toLowerCase());
+    const elotteKulcs = 'eve|' + x.id + '|' + x.d;
+    const jonnek = cimzett.filter(e => nemJon.indexOf(e.toLowerCase()) < 0);
+    if (napok(x.d) === 1 && !sent[elotteKulcs] && jonnek.length) {
+      MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: jonnek.join(','),
+        subject: 'ZsebApp – holnap találkozó: ' + x.t,
+        body: 'Emlékeztető – holnap találkozó:\n\n' + reszlet + '\n\nHa mégsem tudsz jönni, jelezd a ZsebAppban.' });
+      sent[elotteKulcs] = 1; talalkozoLevel++;
+    }
+  });
   if (kuldendo.length) {
     const sor = x => {
       const n = napok(x.d);
@@ -704,5 +730,6 @@ function hataridoEllenorzes() {
     kuldendo.forEach(x => { sent[kulcs(x)] = 1; });
   }
   props.setProperty('REM_SENT', JSON.stringify(sent));
-  return kuldendo.length ? kuldendo.length + ' határidőről e-mail elküldve.' : 'Nincs új, 3 napon belüli határidő.';
+  return (kuldendo.length ? kuldendo.length + ' határidőről e-mail elküldve.' : 'Nincs új, 3 napon belüli határidő.') +
+    (talalkozoLevel ? ' ' + talalkozoLevel + ' találkozó-értesítés elküldve.' : '');
 }
