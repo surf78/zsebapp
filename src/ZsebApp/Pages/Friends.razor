@@ -148,6 +148,7 @@
             <div class="friends-legend">
                 <span><i class="lg yes"></i> ráér</span>
                 <span><i class="lg maybe"></i> talán</span>
+                <span><i class="lg no"></i> nem ér rá</span>
                 <span><i class="lg all"></i> mindenki</span>
                 <span><i class="lg meet"></i> találkozó</span>
             </div>
@@ -180,9 +181,9 @@
                 <div class="segmented friends-seg" role="radiogroup" aria-label="Ráérek-e">
                     <button type="button" class="seg yes @(mineSel == FriendStates.Yes ? "selected" : null)" @onclick="() => SetMine(sel, FriendStates.Yes)">Ráérek</button>
                     <button type="button" class="seg maybe @(mineSel == FriendStates.Maybe ? "selected" : null)" @onclick="() => SetMine(sel, FriendStates.Maybe)">Talán</button>
-                    <button type="button" class="seg no @(mineSel is null ? "selected" : null)" @onclick="() => SetMine(sel, null)">Nem érek rá</button>
+                    <button type="button" class="seg no @(mineSel == FriendStates.No ? "selected" : null)" @onclick="() => SetMine(sel, FriendStates.No)">Nem érek rá</button>
                 </div>
-                @if (mineEntry is not null)
+                @if (mineEntry is not null && mineSel != FriendStates.No)
                 {
                     var parts = mineEntry.Parts ?? [];
                     <div class="chips friends-parts">
@@ -197,6 +198,7 @@
                     var dayMarks = marks.Where(m => m.Day == Key(sel)).ToList();
                     var yesList = dayMarks.Where(m => m.State == FriendStates.Yes).OrderBy(m => m.Name).ToList();
                     var maybeList = dayMarks.Where(m => m.State == FriendStates.Maybe).OrderBy(m => m.Name).ToList();
+                    var noList = dayMarks.Where(m => m.State == FriendStates.No).OrderBy(m => m.Name).ToList();
                     var marked = dayMarks.Select(m => m.Email.ToLowerInvariant()).ToHashSet();
                     var notYet = KnownPeople().Where(p => !marked.Contains(p.Email)).Select(p => p.Name).OrderBy(n => n).ToList();
                 }
@@ -216,10 +218,18 @@
                         <div class="day-person"><span class="friends-dot maybe big">@Initial(m.Name)</span><span class="day-person-name">@(m.Name + (Same(m.Email, Me) ? " (én)" : ""))</span><span class="muted">@FriendParts.Text(m.Parts)</span></div>
                     }
                 </div>
+                <div class="day-group no">
+                    <span class="day-group-title">Nem ér rá (@noList.Count)</span>
+                    @if (noList.Count == 0) { <span class="muted">senki</span> }
+                    @foreach (var m in noList)
+                    {
+                        <div class="day-person"><span class="friends-dot no big">@Initial(m.Name)</span><span class="day-person-name">@(m.Name + (Same(m.Email, Me) ? " (én)" : ""))</span></div>
+                    }
+                </div>
                 @if (notYet.Count > 0)
                 {
                     <div class="day-group none">
-                        <span class="day-group-title">Még nem jelölt / nem ér rá (@notYet.Count)</span>
+                        <span class="day-group-title">Még nem jelölt (@notYet.Count)</span>
                         <span class="muted">@string.Join(", ", notYet)</span>
                     </div>
                 }
@@ -380,6 +390,11 @@
             if (existing is null) return;
             Data.Friends.Remove(existing);
         }
+        else if (existing is not null && existing.State == state)
+        {
+            // Ugyanarra a gombra újra koppintva visszavonja a jelölést („Még nem jelölt”).
+            Data.Friends.Remove(existing);
+        }
         else if (existing is null)
         {
             Data.Friends.Add(new FriendAvail { Id = id, Email = Me, Name = MyName, Day = Key(day), State = state });
@@ -388,6 +403,7 @@
         {
             existing.State = state;
             existing.Name = MyName;
+            if (state == FriendStates.No) existing.Parts = null;
         }
         // A 90 napnál régebbi saját bejegyzéseket kitakarítjuk.
         var old = Key(DateOnly.FromDateTime(DateTime.Today).AddDays(-90));

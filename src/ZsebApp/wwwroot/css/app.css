@@ -1439,3 +1439,9 @@ button.day-head:active { opacity: 0.7; }
 .day-person-name { font-weight: 700; flex: 1; }
 .day-person .muted { font-size: 13px; }
 .friends-dot.big { min-width: 30px; height: 30px; font-size: 14px; }
+
+/* Barátok: kifejezett „Nem érek rá” jelölés */
+.friends-cell.no { background: rgba(200, 40, 50, 0.14); }
+.friends-dot.no { background: var(--danger); }
+.day-group.no { border-left: 4px solid var(--danger); }
+.lg.no { background: var(--danger); }
