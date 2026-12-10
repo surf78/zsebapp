@@ -527,4 +527,5 @@ public static class FriendStates
 {
     public const string Yes = "yes";
     public const string Maybe = "maybe";
+    public const string No = "no";
 }

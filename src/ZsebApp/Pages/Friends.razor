@@ -44,7 +44,7 @@
                     </div>
                     <div class="segmented friends-seg">
                         <button type="button" class="seg yes @(myReply == FriendStates.Yes ? "selected" : null)" @onclick="() => Reply(mt, FriendStates.Yes)">Jövök</button>
-                        <button type="button" class="seg no @(myReply == "no" ? "selected" : null)" @onclick="() => Reply(mt, "no")">Nem jövök</button>
+                        <button type="button" class="seg no @(myReply == FriendStates.No ? "selected" : null)" @onclick="() => Reply(mt, FriendStates.No)">Nem jövök</button>
                     </div>
                     <div class="meetup-replies">
                         @if (going.Count > 0)
