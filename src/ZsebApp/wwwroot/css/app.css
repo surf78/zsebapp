@@ -1450,3 +1450,11 @@ button.day-head:active { opacity: 0.7; }
 .map-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; text-decoration: none; padding: 4px 0; word-break: break-word; }
 .map-link:active { opacity: 0.6; }
 .map-link-hint { font-size: 12px; font-weight: 500; color: var(--muted); }
+
+/* Teendők: a szövegre koppintva szerkeszthető */
+.todo-title-btn { all: unset; display: block; width: 100%; cursor: pointer; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
+.todo-title-btn:active { opacity: 0.6; }
+.todo-edit { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; }
+.todo-edit textarea { resize: vertical; min-height: 54px; font: inherit; }
+.todo-edit-groups { flex-wrap: wrap; }
+.app.readonly .todo-title-btn { pointer-events: none; }

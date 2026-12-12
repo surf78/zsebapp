@@ -132,7 +132,30 @@
                         <Icon Name="check" Size="16" />
                     </button>
                     <div class="row-main">
-                        <div>@t.Title</div>
+                        @if (editId == t.Id)
+                        {
+                            <form class="todo-edit" @onsubmit="SaveEdit">
+                                <textarea class="input" rows="2" maxlength="300" @bind="editTitle" @bind:event="oninput" aria-label="Teendő szövege"></textarea>
+                                @if (Data.Settings.TodoGroups.Count > 0)
+                                {
+                                    <div class="chips todo-edit-groups">
+                                        <button type="button" class="chip neutral @(editGroup is null ? "selected" : null)" @onclick="() => editGroup = null">Általános</button>
+                                        @foreach (var g in Data.Settings.TodoGroups)
+                                        {
+                                            <button type="button" class="chip neutral @(editGroup == g ? "selected" : null)" @onclick="() => editGroup = g">@g</button>
+                                        }
+                                    </div>
+                                }
+                                <div class="btn-row">
+                                    <button type="button" class="btn" @onclick="CancelEdit">Mégse</button>
+                                    <button type="submit" class="btn primary" disabled="@string.IsNullOrWhiteSpace(editTitle)">Mentés</button>
+                                </div>
+                            </form>
+                        }
+                        else
+                        {
+                            <button type="button" class="todo-title-btn" @onclick="() => StartEdit(t)" aria-label="@($"{t.Title} – szerkesztés")">@t.Title</button>
+                        }
                         <div class="row-sub">
                             <span>@Fmt.FullDate(t.CreatedAt)</span>
                             @if (!string.IsNullOrEmpty(t.CreatedBy))
@@ -397,6 +420,31 @@
     {
         t.Done = !t.Done;
         t.CompletedAt = t.Done ? DateTime.Now : null;
+        await Data.SaveTodosAsync();
+    }
+
+    // ---------- Meglévő teendő szerkesztése (a szövegre koppintva) ----------
+    private Guid? editId;
+    private string editTitle = "";
+    private string? editGroup;
+
+    private void StartEdit(TodoItem t)
+    {
+        editId = t.Id;
+        editTitle = t.Title;
+        editGroup = t.Group;
+    }
+
+    private void CancelEdit() => editId = null;
+
+    private async Task SaveEdit()
+    {
+        var t = Data.Todos.FirstOrDefault(x => x.Id == editId);
+        var title = editTitle.Trim();
+        if (t is null || title.Length == 0) { editId = null; return; }
+        t.Title = title;
+        t.Group = editGroup;
+        editId = null;
         await Data.SaveTodosAsync();
     }
 
