@@ -1,7 +1,7 @@
 /**
  * ZsebApp – K&H bankforgalom az Enable Bankingen át (Google Apps Script).
  *
- * Mit csinál: naponta 4× (7, 12, 17, 22 óra körül) lekéri a K&H számla könyvelt tételeit az Enable Banking
+ * Mit csinál: naponta egyszer, reggel 7 óra körül lekéri a K&H számla könyvelt tételeit az Enable Banking
  * API-ján (PSD2) keresztül, és az újakat beküldi a ZsebApp közös tárába (ugyanoda, ahová a Parancsok
  * az SMS-eket küldte). A ZsebApp a következő megnyitáskor feldolgozza őket: Bank napló + terhelésnél Kiadás.
  *
@@ -14,7 +14,7 @@
 const API = 'https://api.enablebanking.com';
 const ELSO_NAPOK = 7;          // az első lekérésnél ennyi napra visszamenőleg
 const VISSZA_NAPOK = 5;        // utána mindig ennyi napot nézünk vissza (a későn könyvelt tételek miatt)
-const ORAK = [7, 12, 17, 22];  // a bank háttér-lekérésnél napi 4-et enged
+const ORAK = [7];              // naponta egyszer, reggel (a bank háttér-lekérésnél legfeljebb napi 4-et enged)
 
 // ---------------------------------------------------------------- webalkalmazás
 
@@ -99,7 +99,7 @@ function lekeresMost(psu) {
   return lekeres_(psuOk_(psu));
 }
 
-/** A napi 4 időzítés bekapcsolása (a régieket törli). */
+/** A napi automatikus lekérés (ORAK) bekapcsolása (a régi időzítéseket törli). */
 function idozitesBe() {
   ScriptApp.getProjectTriggers()
     .filter(t => ['lekeres', 'keresFigyeles'].indexOf(t.getHandlerFunction()) >= 0)
